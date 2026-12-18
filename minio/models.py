@@ -472,7 +472,7 @@ class Tags(dict):
             self._MAX_OBJECT_TAG_COUNT
             if self._for_object else self._MAX_TAG_COUNT
         )
-        if len(self) == limit:
+        if key not in self and len(self) == limit:
             tag_type = "object" if self._for_object else "bucket"
             raise ValueError(f"only {limit} {tag_type} tags are allowed")
         if not key or len(key) > self._MAX_KEY_LENGTH or "&" in key:

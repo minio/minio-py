@@ -44,3 +44,14 @@ class TaggingTest(TestCase):
 </Tagging>""",
         )
         xml.marshal(config)
+
+    def test_update_existing_key_at_limit(self):
+        for tags, limit in ((Tags.new_object_tags(), 10),
+                            (Tags.new_bucket_tags(), 50)):
+            for i in range(limit):
+                tags[f"key{i}"] = "value"
+            tags["key0"] = "updated"
+            self.assertEqual(tags["key0"], "updated")
+            self.assertEqual(len(tags), limit)
+            with self.assertRaises(ValueError):
+                tags["new-key"] = "value"
