@@ -62,8 +62,8 @@ from .error import InvalidResponseError, S3Error, ServerError
 from .helpers import (MAX_MULTIPART_COUNT, MAX_MULTIPART_OBJECT_SIZE,
                       MAX_PART_SIZE, MIN_PART_SIZE, BaseURL, RegionMap,
                       ThreadPool, check_bucket_name, check_object_name,
-                      check_policy, get_user_agent, headers_to_strings,
-                      normalize_headers)
+                      check_policy, endpoint_url, get_user_agent,
+                      headers_to_strings, normalize_headers)
 from .models import (AbortMultipartUploadResponse, Checksum,
                      CompleteMultipartUploadResult, CopyObjectResult,
                      CORSConfig, CreateBucketConfiguration,
@@ -202,10 +202,7 @@ class Minio:
         """
         # Validate http client has correct base class.
         self._region_map = RegionMap()
-        self._base_url = BaseURL(
-            ("https://" if secure else "http://") + endpoint,
-            region,
-        )
+        self._base_url = BaseURL(endpoint_url(endpoint, secure), region)
         self._user_agent = get_user_agent(
             app_name="", app_version="", default=True,
         )
