@@ -107,14 +107,24 @@ class Filter:
     and_operator: Optional[And] = None
     prefix: Optional[str] = None
     tag: Optional[Tag] = None
+    object_size_less_than: Optional[int] = None
+    object_size_greater_than: Optional[int] = None
 
     def __post_init__(self):
         if sum(
             x is not None
-            for x in (self.and_operator, self.prefix, self.tag)
+            for x in (
+                self.and_operator,
+                self.prefix,
+                self.tag,
+                self.object_size_less_than,
+                self.object_size_greater_than,
+            )
         ) != 1:
             raise ValueError(
-                "only one of and operator, prefix or tag must be provided",
+                "only one of and operator, prefix, tag, "
+                "object size less than or object size greater than "
+                "must be provided",
             )
 
     @classmethod
@@ -130,6 +140,10 @@ class Filter:
                 None if find(element, "Tag") is None
                 else Tag.fromxml(cast(ET.Element, find(element, "Tag")))
             ),
+            object_size_less_than=_find_int(element, "ObjectSizeLessThan"),
+            object_size_greater_than=_find_int(
+                element, "ObjectSizeGreaterThan",
+            ),
         )
 
     def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -142,6 +156,10 @@ class Filter:
             SubElement(element, "Prefix", self.prefix)
         if self.tag is not None:
             self.tag.toxml(SubElement(element, "Tag"))
+        _add_int(element, "ObjectSizeLessThan", self.object_size_less_than)
+        _add_int(
+            element, "ObjectSizeGreaterThan", self.object_size_greater_than,
+        )
         return element
 
     @dataclass(frozen=True)
@@ -149,10 +167,20 @@ class Filter:
         """AND operator."""
         prefix: Optional[str] = None
         tags: Optional[Tags] = None
+        object_size_less_than: Optional[int] = None
+        object_size_greater_than: Optional[int] = None
 
         def __post_init__(self):
-            if self.prefix is None and not self.tags:
-                raise ValueError("at least prefix or tags must be provided")
+            if (
+                self.prefix is None
+                and not self.tags
+                and self.object_size_less_than is None
+                and self.object_size_greater_than is None
+            ):
+                raise ValueError(
+                    "at least prefix, tags, object size less than or "
+                    "object size greater than must be provided",
+                )
 
         @classmethod
         def fromxml(cls: Type[Filter.And], element: ET.Element) -> Filter.And:
@@ -162,6 +190,12 @@ class Filter:
                 tags=(
                     None if find(element, "Tag") is None
                     else Tags.fromxml(element)
+                ),
+                object_size_less_than=_find_int(
+                    element, "ObjectSizeLessThan",
+                ),
+                object_size_greater_than=_find_int(
+                    element, "ObjectSizeGreaterThan",
                 ),
             )
 
@@ -173,7 +207,27 @@ class Filter:
                 SubElement(element, "Prefix", self.prefix)
             if self.tags is not None:
                 self.tags.toxml(element)
+            _add_int(
+                element, "ObjectSizeLessThan", self.object_size_less_than,
+            )
+            _add_int(
+                element,
+                "ObjectSizeGreaterThan",
+                self.object_size_greater_than,
+            )
             return element
+
+
+def _find_int(element: ET.Element, name: str) -> Optional[int]:
+    """Return the integer text of a child element, or None if absent."""
+    value = findtext(element, name)
+    return None if value is None else int(value)
+
+
+def _add_int(element: ET.Element, name: str, value: Optional[int]):
+    """Add a child element holding an integer value if it is set."""
+    if value is not None:
+        SubElement(element, name, str(value))
 
 
 @dataclass(frozen=True)

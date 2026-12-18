@@ -98,3 +98,46 @@ class LifecycleConfigTest(TestCase):
 </LifeCycleConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_object_size_filter(self):
+        config = xml.unmarshal(
+            LifecycleConfig, """
+<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Rule>
+    <ID>small</ID>
+    <Filter><ObjectSizeLessThan>1024</ObjectSizeLessThan></Filter>
+    <Status>Enabled</Status>
+    <Expiration><Days>1</Days></Expiration>
+  </Rule>
+  <Rule>
+    <ID>large-logs</ID>
+    <Filter>
+      <And>
+        <Prefix>logs/</Prefix>
+        <ObjectSizeGreaterThan>1048576</ObjectSizeGreaterThan>
+      </And>
+    </Filter>
+    <Status>Enabled</Status>
+    <Expiration><Days>30</Days></Expiration>
+  </Rule>
+</LifecycleConfiguration>""",
+        )
+        small, large = config.rules
+        self.assertEqual(small.rule_filter.object_size_less_than, 1024)
+        self.assertIsNone(small.rule_filter.prefix)
+        and_operator = large.rule_filter.and_operator
+        self.assertEqual(and_operator.prefix, "logs/")
+        self.assertEqual(and_operator.object_size_greater_than, 1048576)
+
+        # A config read from the server must survive being written back.
+        again = xml.unmarshal(LifecycleConfig, xml.marshal(config))
+        self.assertEqual(again, config)
+
+    def test_object_size_filter_needs_and(self):
+        with self.assertRaises(ValueError):
+            Filter(prefix="logs/", object_size_less_than=1024)
+        with self.assertRaises(ValueError):
+            Filter(object_size_less_than=10, object_size_greater_than=1)
+        Filter(and_operator=Filter.And(
+            object_size_less_than=10, object_size_greater_than=1,
+        ))
