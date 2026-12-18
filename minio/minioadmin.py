@@ -437,15 +437,17 @@ class MinioAdmin:
     def group_remove(
             self,
             group_name: str,
-            members: Optional[str] = None,
+            members: Optional[list[str] | str] = None,
     ) -> str:
         """Remove group or members from a group."""
-        data = {
+        data: dict[str, Any] = {
             "group": group_name,
             "isRemove": True
         }
         if members is not None:
-            data["members"] = members
+            data["members"] = (
+                [members] if isinstance(members, str) else members
+            )
 
         response = self._url_open(
             method="PUT",
