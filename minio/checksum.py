@@ -386,16 +386,21 @@ class Algorithm(Enum):
     def header(self) -> str:
         """Gets headers for this algorithm."""
         return (
-            "Content-MD5" if self == MD5 else f"x-amz-checksum-{self.value}"
+            "Content-MD5" if self == Algorithm.MD5
+            else f"x-amz-checksum-{self.value}"
         )
 
     def full_object_support(self) -> bool:
         """Checks whether this algorithm supports full object."""
-        return self in {CRC32, CRC32C, CRC64NVME}
+        return self in {
+            Algorithm.CRC32, Algorithm.CRC32C, Algorithm.CRC64NVME,
+        }
 
     def composite_support(self) -> bool:
         """Checks whether this algorithm supports composite."""
-        return self in {CRC32, CRC32C, SHA1, SHA256}
+        return self in {
+            Algorithm.CRC32, Algorithm.CRC32C, Algorithm.SHA1, Algorithm.SHA256,
+        }
 
     def validate(self, algo_type: Type):
         """Validates given algorithm type for this algorithm."""
