@@ -39,8 +39,8 @@ from .compat import HTTPHeaderDict, HTTPQueryDict, HTTPResponse
 from .credentials import Provider
 from .crypto import decrypt, encrypt
 from .error import MinioAdminException
-from .helpers import (REGION_REGEX, get_user_agent, headers_to_strings,
-                      parse_url, url_replace)
+from .helpers import (REGION_REGEX, endpoint_url, get_user_agent,
+                      headers_to_strings, parse_url, url_replace)
 from .signer import sign_v4_s3
 from .time import to_iso8601utc
 
@@ -119,7 +119,7 @@ class MinioAdmin:
             cert_check: bool = True,
             http_client: Optional[PoolManager] = None,
     ):
-        url = parse_url(("https://" if secure else "http://") + endpoint)
+        url = parse_url(endpoint_url(endpoint, secure))
         if region and not REGION_REGEX.match(region):
             raise ValueError(f"invalid region {region}")
         if not http_client:
