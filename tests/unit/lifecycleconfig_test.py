@@ -98,3 +98,51 @@ class LifecycleConfigTest(TestCase):
 </LifeCycleConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_rule_without_filter(self):
+        config = LifecycleConfig(
+            [
+                LifecycleConfig.Rule(
+                    Status.ENABLED,
+                    rule_id="all-objects",
+                    expiration=LifecycleConfig.Expiration(days=1),
+                ),
+            ],
+        )
+        rule = xml.unmarshal(
+            LifecycleConfig, xml.marshal(config).decode(),
+        ).rules[0]
+        self.assertEqual(rule.rule_filter, Filter(prefix=""))
+
+    def test_empty_filter(self):
+        config = xml.unmarshal(
+            LifecycleConfig, """
+<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Rule>
+    <ID>all-objects</ID>
+    <Filter/>
+    <Status>Enabled</Status>
+    <Expiration><Days>1</Days></Expiration>
+  </Rule>
+</LifecycleConfiguration>""",
+        )
+        self.assertEqual(config.rules[0].rule_filter, Filter(prefix=""))
+
+    def test_legacy_prefix(self):
+        config = xml.unmarshal(
+            LifecycleConfig, """
+<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Rule>
+    <ID>expire-logs</ID>
+    <Prefix>logs/</Prefix>
+    <Status>Enabled</Status>
+    <Expiration><Days>1</Days></Expiration>
+  </Rule>
+</LifecycleConfiguration>""",
+        )
+        self.assertEqual(config.rules[0].rule_filter, Filter(prefix="logs/"))
+        # The prefix must survive a get/set round trip.
+        rule = xml.unmarshal(
+            LifecycleConfig, xml.marshal(config).decode(),
+        ).rules[0]
+        self.assertEqual(rule.rule_filter, Filter(prefix="logs/"))
