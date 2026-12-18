@@ -176,6 +176,16 @@ class Filter:
             return element
 
 
+def _find_bool(element: ET.Element, name: str) -> Optional[bool]:
+    """Return the boolean text of a child element, or None if absent."""
+    value = findtext(element, name)
+    if value is None:
+        return None
+    if value.title() not in ["False", "True"]:
+        raise ValueError(f"value of {name} must be 'True' or 'False'")
+    return value.lower() == "true"
+
+
 @dataclass(frozen=True)
 class Object:
     """Object information."""
@@ -765,6 +775,7 @@ class LifecycleConfig:
     class Expiration(DateDays):
         """Expiration."""
         expired_object_delete_marker: Optional[bool] = None
+        expired_object_all_versions: Optional[bool] = None
 
         @classmethod
         def fromxml(
@@ -773,20 +784,11 @@ class LifecycleConfig:
         ) -> LifecycleConfig.Expiration:
             """Create new object with values from XML element."""
             date, days = cls.parsexml(element)
-            expired_object_delete_marker = cast(
-                str,
-                findtext(element, "ExpiredObjectDeleteMarker"),
-            )
-            if expired_object_delete_marker is None:
-                return cls(date, days, None)
-
-            if expired_object_delete_marker.title() not in ["False", "True"]:
-                raise ValueError(
-                    "value of ExpiredObjectDeleteMarker must be "
-                    "'True' or 'False'",
-                )
             return cls(
-                date, days, expired_object_delete_marker.lower() == "true",
+                date,
+                days,
+                _find_bool(element, "ExpiredObjectDeleteMarker"),
+                _find_bool(element, "ExpiredObjectAllVersions"),
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -800,6 +802,32 @@ class LifecycleConfig:
                     "ExpiredObjectDeleteMarker",
                     str(self.expired_object_delete_marker).lower(),
                 )
+            if self.expired_object_all_versions is not None:
+                SubElement(
+                    element,
+                    "ExpiredObjectAllVersions",
+                    str(self.expired_object_all_versions).lower(),
+                )
+            return element
+
+    @dataclass(frozen=True)
+    class DelMarkerExpiration:
+        """Delete marker expiration (MinIO extension)."""
+        days: int
+
+        @classmethod
+        def fromxml(
+                cls: Type[LifecycleConfig.DelMarkerExpiration],
+                element: ET.Element,
+        ) -> LifecycleConfig.DelMarkerExpiration:
+            """Create new object with values from XML element."""
+            return cls(int(cast(str, findtext(element, "Days", True))))
+
+        def toxml(self, element: Optional[ET.Element]) -> ET.Element:
+            """Convert to XML."""
+            if element is None:
+                raise ValueError("element must be provided")
+            SubElement(element, "Days", str(self.days))
             return element
 
     @dataclass(frozen=True)
@@ -847,6 +875,8 @@ class LifecycleConfig:
         noncurrent_version_transition: Optional[
             LifecycleConfig.NoncurrentVersionTransition] = None
         transition: Optional[LifecycleConfig.Transition] = None
+        del_marker_expiration: Optional[
+            LifecycleConfig.DelMarkerExpiration] = None
 
         def __post_init__(self):
             Status.check(self.status)
@@ -856,16 +886,19 @@ class LifecycleConfig:
                     raise ValueError("rule ID must be non-empty string")
                 if len(self.rule_id) > 255:
                     raise ValueError("rule ID must not exceed 255 characters")
-            if (not self.abort_incomplete_multipart_upload
-                and not self.expiration
-                and not self.noncurrent_version_expiration
-                and not self.noncurrent_version_transition
-                    and not self.transition):
+            if not any((
+                self.abort_incomplete_multipart_upload,
+                self.expiration,
+                self.noncurrent_version_expiration,
+                self.noncurrent_version_transition,
+                self.transition,
+                self.del_marker_expiration,
+            )):
                 raise ValueError(
                     "at least one of action (AbortIncompleteMultipartUpload, "
                     "Expiration, NoncurrentVersionExpiration, "
-                    "NoncurrentVersionTransition or Transition) must be "
-                    "specified in a rule")
+                    "NoncurrentVersionTransition, Transition or "
+                    "DelMarkerExpiration) must be specified in a rule")
 
         @classmethod
         def fromxml(
@@ -920,6 +953,12 @@ class LifecycleConfig:
                     cast(ET.Element, find(element, "Transition")),
                 )
             )
+            del_marker_expiration = (
+                None if find(element, "DelMarkerExpiration") is None
+                else LifecycleConfig.DelMarkerExpiration.fromxml(
+                    cast(ET.Element, find(element, "DelMarkerExpiration")),
+                )
+            )
 
             return cls(
                 status=status,
@@ -932,6 +971,7 @@ class LifecycleConfig:
                 noncurrent_version_expiration=noncurrent_version_expiration,
                 noncurrent_version_transition=noncurrent_version_transition,
                 transition=transition,
+                del_marker_expiration=del_marker_expiration,
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -959,6 +999,10 @@ class LifecycleConfig:
                 )
             if self.transition:
                 self.transition.toxml(SubElement(element, "Transition"))
+            if self.del_marker_expiration:
+                self.del_marker_expiration.toxml(
+                    SubElement(element, "DelMarkerExpiration"),
+                )
             return element
 
 

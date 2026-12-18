@@ -98,3 +98,32 @@ class LifecycleConfigTest(TestCase):
 </LifeCycleConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_minio_expiration_actions(self):
+        config = xml.unmarshal(
+            LifecycleConfig, """
+<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Rule>
+    <ID>delete-markers</ID>
+    <Filter><Prefix></Prefix></Filter>
+    <Status>Enabled</Status>
+    <DelMarkerExpiration><Days>5</Days></DelMarkerExpiration>
+  </Rule>
+  <Rule>
+    <ID>all-versions</ID>
+    <Filter><Prefix>tmp/</Prefix></Filter>
+    <Status>Enabled</Status>
+    <Expiration>
+      <Days>7</Days>
+      <ExpiredObjectAllVersions>true</ExpiredObjectAllVersions>
+    </Expiration>
+  </Rule>
+</LifecycleConfiguration>""",
+        )
+        markers, versions = config.rules
+        self.assertEqual(markers.del_marker_expiration.days, 5)
+        self.assertTrue(versions.expiration.expired_object_all_versions)
+
+        # A config read from the server must survive being written back.
+        again = xml.unmarshal(LifecycleConfig, xml.marshal(config))
+        self.assertEqual(again, config)
