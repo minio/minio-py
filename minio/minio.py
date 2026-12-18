@@ -83,7 +83,8 @@ from .models import (AbortMultipartUploadResponse, Checksum,
                      VersioningConfig, parse_list_objects)
 from .signer import presign_v4, sign_v4_s3
 from .sse import Sse, SseCustomerKey
-from .xml import ET, Element, SubElement, getbytes, marshal, unmarshal
+from .xml import (ET, Element, SubElement, getbytes, has_invalid_xml_char,
+                  marshal, unmarshal)
 
 
 class Minio:
@@ -4732,6 +4733,46 @@ class Minio:
             extra_query_params=extra_query_params,
         )
 
+    def _remove_object_in_url(
+            self,
+            *,
+            bucket_name: str,
+            delete_object: DeleteRequest.Object,
+            bypass_governance_mode: bool = False,
+            region: Optional[str] = None,
+            extra_headers: Optional[HTTPHeaderDict] = None,
+            extra_query_params: Optional[HTTPQueryDict] = None,
+    ) -> Optional[DeleteResult.Error]:
+        """Delete one object of remove_objects() with a DELETE request."""
+        headers = HTTPHeaderDict()
+        if bypass_governance_mode:
+            headers["x-amz-bypass-governance-retention"] = "true"
+        query_params = HTTPQueryDict()
+        if delete_object.version_id:
+            query_params["versionId"] = delete_object.version_id
+        try:
+            self._execute(
+                method="DELETE",
+                bucket_name=bucket_name,
+                object_name=delete_object.name,
+                headers=headers,
+                query_params=query_params,
+                region=region,
+                extra_headers=extra_headers,
+                extra_query_params=extra_query_params,
+            )
+        except S3Error as exc:
+            # Like the DeleteObjects path, a missing version is not an error.
+            if exc.code == "NoSuchVersion":
+                return None
+            return DeleteResult.Error(
+                code=cast(str, exc.code),
+                message=exc.message,
+                name=delete_object.name,
+                version_id=delete_object.version_id,
+            )
+        return None
+
     def remove_objects(
             self,
             *,
@@ -4809,11 +4850,26 @@ class Minio:
 
         while True:
             # get 1000 entries or whatever available.
-            object_list = [
-                delete_object for _, delete_object in zip(
-                    range(1000), objects,
-                )
-            ]
+            object_list: list[DeleteRequest.Object] = []
+            for delete_object in objects:
+                if has_invalid_xml_char(delete_object.name):
+                    # The name cannot be sent in a DeleteObjects XML body;
+                    # it would make the whole batch malformed. Delete it with
+                    # a single DELETE request, where it goes in the URL.
+                    error = self._remove_object_in_url(
+                        bucket_name=bucket_name,
+                        delete_object=delete_object,
+                        bypass_governance_mode=bypass_governance_mode,
+                        region=region,
+                        extra_headers=extra_headers,
+                        extra_query_params=extra_query_params,
+                    )
+                    if error:
+                        yield error
+                    continue
+                object_list.append(delete_object)
+                if len(object_list) == 1000:
+                    break
 
             if not object_list:
                 break

@@ -85,3 +85,44 @@ class RemoveObjectsTest(TestCase):
         )
         for err in result:
             print(err)
+
+    @mock.patch('urllib3.PoolManager')
+    def test_object_name_invalid_in_xml(self, mock_connection):
+        # A name with a character XML 1.0 cannot carry is deleted with its
+        # own DELETE request, so it does not make the DeleteObjects body
+        # malformed for the other objects.
+        mock_server = MockConnection()
+        mock_connection.return_value = mock_server
+        mock_server.mock_add_request(
+            MockResponse('DELETE',
+                         'https://localhost:9000/hello/bad%01name',
+                         {'User-Agent': _DEFAULT_USER_AGENT}, 204)
+        )
+        mock_server.mock_add_request(
+            MockResponse('POST',
+                         'https://localhost:9000/hello?delete=',
+                         {'User-Agent': _DEFAULT_USER_AGENT}, 200,
+                         content=b'<DeleteResult/>')
+        )
+        bodies = []
+        urlopen = mock_server.urlopen
+
+        def record_urlopen(method, url, headers=None, body=None, **kwargs):
+            bodies.append(body)
+            return urlopen(method, url, headers or {}, **kwargs)
+
+        mock_server.urlopen = record_urlopen
+        client = Minio(endpoint='localhost:9000')
+        errors = list(client.remove_objects(
+            bucket_name="hello",
+            objects=[
+                DeleteRequest.Object("Ab"),
+                DeleteRequest.Object("bad\x01name"),
+                DeleteRequest.Object("c"),
+            ],
+        ))
+        self.assertEqual(errors, [])
+        self.assertEqual(mock_server.requests, [])
+        self.assertIn(b"<Key>Ab</Key>", bodies[-1])
+        self.assertIn(b"<Key>c</Key>", bodies[-1])
+        self.assertNotIn(b"bad", bodies[-1])
