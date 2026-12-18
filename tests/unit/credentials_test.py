@@ -15,10 +15,13 @@
 # limitations under the License.
 
 import os
-from unittest import TestCase
+from unittest import TestCase, mock
+from urllib.parse import parse_qs, urlsplit
 
-from minio.credentials.providers import (AWSConfigProvider, ChainedProvider,
-                                         EnvAWSProvider, EnvMinioProvider,
+from minio.credentials.providers import (AssumeRoleProvider, AWSConfigProvider,
+                                         CertificateIdentityProvider,
+                                         ChainedProvider, EnvAWSProvider,
+                                         EnvMinioProvider,
                                          MinioClientConfigProvider,
                                          StaticProvider)
 
@@ -212,3 +215,42 @@ class StaticProviderTest(TestCase):
         self.assertEqual(creds.access_key, "UXHW")
         self.assertEqual(creds.secret_key, "SECRET")
         self.assertEqual(creds.session_token, None)
+
+
+class DurationSecondsTest(TestCase):
+    @staticmethod
+    def _assume_role_params(**kwargs):
+        provider = AssumeRoleProvider(
+            sts_endpoint="https://sts.example.com",
+            access_key="minio",
+            secret_key="minio123",
+            **kwargs,
+        )
+        return parse_qs(provider._body)
+
+    @staticmethod
+    def _certificate_params(**kwargs):
+        provider = CertificateIdentityProvider(
+            sts_endpoint="https://sts.example.com",
+            http_client=mock.Mock(),
+            **kwargs,
+        )
+        return parse_qs(urlsplit(provider._sts_endpoint).query)
+
+    def test_assume_role_duration_below_one_hour(self):
+        params = self._assume_role_params(duration_seconds=900)
+        self.assertEqual(params["DurationSeconds"], ["900"])
+
+    def test_assume_role_duration_above_one_hour(self):
+        params = self._assume_role_params(duration_seconds=7200)
+        self.assertEqual(params["DurationSeconds"], ["7200"])
+
+    def test_assume_role_without_duration(self):
+        self.assertNotIn("DurationSeconds", self._assume_role_params())
+
+    def test_certificate_duration_below_one_hour(self):
+        params = self._certificate_params(duration_seconds=900)
+        self.assertEqual(params["DurationSeconds"], ["900"])
+
+    def test_certificate_without_duration(self):
+        self.assertNotIn("DurationSeconds", self._certificate_params())

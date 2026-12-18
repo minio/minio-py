@@ -49,7 +49,6 @@ from .credentials import Credentials
 
 _MIN_DURATION_SECONDS = int(timedelta(minutes=15).total_seconds())
 _MAX_DURATION_SECONDS = int(timedelta(days=7).total_seconds())
-_DEFAULT_DURATION_SECONDS = int(timedelta(hours=1).total_seconds())
 
 
 def _parse_credentials(data: str, name: str) -> Credentials:
@@ -134,13 +133,10 @@ class AssumeRoleProvider(Provider):
         query_params = {
             "Action": "AssumeRole",
             "Version": "2011-06-15",
-            "DurationSeconds": str(
-                duration_seconds
-                if duration_seconds > _DEFAULT_DURATION_SECONDS
-                else _DEFAULT_DURATION_SECONDS
-            ),
         }
 
+        if duration_seconds:
+            query_params["DurationSeconds"] = str(duration_seconds)
         if role_arn:
             query_params["RoleArn"] = role_arn
         if role_session_name:
@@ -766,17 +762,13 @@ class CertificateIdentityProvider(Provider):
                 "either cert/key file or custom http_client must be provided",
             )
 
-        self._sts_endpoint = sts_endpoint + "?" + urlencode(
-            {
-                "Action": "AssumeRoleWithCertificate",
-                "Version": "2011-06-15",
-                "DurationSeconds": str(
-                    duration_seconds
-                    if duration_seconds > _DEFAULT_DURATION_SECONDS
-                    else _DEFAULT_DURATION_SECONDS
-                ),
-            },
-        )
+        query_params = {
+            "Action": "AssumeRoleWithCertificate",
+            "Version": "2011-06-15",
+        }
+        if duration_seconds:
+            query_params["DurationSeconds"] = str(duration_seconds)
+        self._sts_endpoint = sts_endpoint + "?" + urlencode(query_params)
         self._http_client = http_client or PoolManager(
             maxsize=10,
             cert_file=cert_file,
