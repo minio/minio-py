@@ -3900,56 +3900,59 @@ class SelectObjectResponse(GenericResponse):
 
     def _read(self):
         """Read and decode response."""
-        if self._response.isclosed():
-            return 0
+        # Loop rather than recurse: the server sends a Cont message every
+        # second while a query runs, and Progress/Stats messages too.
+        while True:
+            if self._response.isclosed():
+                return 0
 
-        prelude = self._read_fully(self._response, 8)
-        prelude_crc = self._read_fully(self._response, 4)
-        if self._crc32(prelude) != self._int(prelude_crc):
-            raise IOError(
-                f"prelude CRC mismatch; expected: {self._crc32(prelude)}, "
-                f"got: {self._int(prelude_crc)}"
-            )
+            prelude = self._read_fully(self._response, 8)
+            prelude_crc = self._read_fully(self._response, 4)
+            if self._crc32(prelude) != self._int(prelude_crc):
+                raise IOError(
+                    f"prelude CRC mismatch; expected: {self._crc32(prelude)}, "
+                    f"got: {self._int(prelude_crc)}"
+                )
 
-        total_length = self._int(prelude[:4])
-        data = self._read_fully(self._response, total_length - 8 - 4 - 4)
-        message_crc = self._int(self._read_fully(self._response, 4))
-        if self._crc32(prelude + prelude_crc + data) != message_crc:
-            raise IOError(
-                f"message CRC mismatch; "
-                f"expected: {self._crc32(prelude + prelude_crc + data)}, "
-                f"got: {message_crc}"
-            )
+            total_length = self._int(prelude[:4])
+            data = self._read_fully(self._response, total_length - 8 - 4 - 4)
+            message_crc = self._int(self._read_fully(self._response, 4))
+            if self._crc32(prelude + prelude_crc + data) != message_crc:
+                raise IOError(
+                    f"message CRC mismatch; "
+                    f"expected: {self._crc32(prelude + prelude_crc + data)}, "
+                    f"got: {message_crc}"
+                )
 
-        header_length = SelectObjectResponse._int(prelude[4:])
-        headers = SelectObjectResponse._decode_header(data[:header_length])
+            header_length = SelectObjectResponse._int(prelude[4:])
+            headers = SelectObjectResponse._decode_header(data[:header_length])
 
-        if headers.get(":message-type") == "error":
+            if headers.get(":message-type") == "error":
+                raise MinioException(
+                    f"{headers.get(':error-code')}: "
+                    f"{headers.get(':error-message')}"
+                )
+
+            if headers.get(":event-type") == "End":
+                return 0
+
+            payload_length = total_length - header_length - 16
+            if headers.get(":event-type") == "Cont" or payload_length < 1:
+                continue
+
+            payload = data[header_length:header_length+payload_length]
+
+            if headers.get(":event-type") in ["Progress", "Stats"]:
+                self._stats = SelectObjectResponse.Stats(payload)
+                continue
+
+            if headers.get(":event-type") == "Records":
+                self._payload = payload
+                return len(payload)
+
             raise MinioException(
-                f"{headers.get(':error-code')}: "
-                f"{headers.get(':error-message')}"
+                f"unknown event-type {headers.get(':event-type')}",
             )
-
-        if headers.get(":event-type") == "End":
-            return 0
-
-        payload_length = total_length - header_length - 16
-        if headers.get(":event-type") == "Cont" or payload_length < 1:
-            return self._read()
-
-        payload = data[header_length:header_length+payload_length]
-
-        if headers.get(":event-type") in ["Progress", "Stats"]:
-            self._stats = SelectObjectResponse.Stats(payload)
-            return self._read()
-
-        if headers.get(":event-type") == "Records":
-            self._payload = payload
-            return len(payload)
-
-        raise MinioException(
-            f"unknown event-type {headers.get(':event-type')}",
-        )
 
     def stream(self, num_bytes=32*1024):
         """
