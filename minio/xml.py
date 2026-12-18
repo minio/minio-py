@@ -19,12 +19,23 @@
 from __future__ import annotations
 
 import io
+import re
 from typing import Optional, TypeVar
 from xml.etree import ElementTree as ET
 
 from typing_extensions import Protocol
 
 _S3_NAMESPACE = "http://s3.amazonaws.com/doc/2006-03-01/"
+# Characters outside the XML 1.0 Char production, which no XML document may
+# contain, escaped or not. See https://www.w3.org/TR/xml/#charsets
+_INVALID_XML_CHAR = re.compile(
+    "[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]",
+)
+
+
+def has_invalid_xml_char(value: str) -> bool:
+    """Check whether value contains a character XML 1.0 cannot carry."""
+    return _INVALID_XML_CHAR.search(value) is not None
 
 
 def Element(  # pylint: disable=invalid-name
