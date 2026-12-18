@@ -874,10 +874,20 @@ class LifecycleConfig:
         ) -> LifecycleConfig.Rule:
             """Create new object with values from XML element."""
             status = cast(str, findtext(element, "Status", True))
-            rule_filter = (
-                None if find(element, "Filter") is None
-                else Filter.fromxml(cast(ET.Element, find(element, "Filter")))
-            )
+            filter_element = find(element, "Filter")
+            rule_filter: Optional[Filter] = None
+            if filter_element is not None:
+                # An empty <Filter/> applies the rule to all objects.
+                rule_filter = (
+                    Filter.fromxml(filter_element) if len(filter_element)
+                    else Filter(prefix="")
+                )
+            else:
+                # Rules created with the legacy top-level <Prefix> element
+                # carry their prefix there instead of in <Filter>.
+                prefix = findtext(element, "Prefix")
+                if prefix is not None:
+                    rule_filter = Filter(prefix=prefix)
             rule_id = findtext(element, "ID")
             abort_incomplete_multipart_upload = (
                 None if find(element, "AbortIncompleteMultipartUpload") is None
@@ -939,8 +949,12 @@ class LifecycleConfig:
             if element is None:
                 raise ValueError("element must be provided")
             SubElement(element, "Status", self.status)
-            if self.rule_filter:
-                self.rule_filter.toxml(SubElement(element, "Filter"))
+            # S3 requires a <Filter> (or legacy <Prefix>) in every rule; a
+            # rule without a filter applies to all objects, which is an empty
+            # prefix filter.
+            (self.rule_filter or Filter(prefix="")).toxml(
+                SubElement(element, "Filter"),
+            )
             if self.rule_id is not None:
                 SubElement(element, "ID", self.rule_id)
             if self.abort_incomplete_multipart_upload:
