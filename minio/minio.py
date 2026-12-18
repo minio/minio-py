@@ -86,6 +86,19 @@ from .sse import Sse, SseCustomerKey
 from .xml import ET, Element, SubElement, getbytes, marshal, unmarshal
 
 
+def _raise_error_in_ok_response(response: HTTPResponse):
+    """
+    Raise S3Error if a 200 OK response carries an <Error> document.
+    CopyObject, UploadPartCopy and CompleteMultipartUpload may fail after
+    the server has sent the 200 status line.
+    """
+    if not response.data:
+        return
+    element = ET.fromstring(response.data.decode())
+    if element.tag.rsplit("}", 1)[-1] == "Error":
+        raise S3Error.new(response)
+
+
 class Minio:
     """
     Simple Storage Service (aka S3) client to perform bucket and object
@@ -852,6 +865,7 @@ class Minio:
             extra_headers=extra_headers,
             extra_query_params=extra_query_params,
         )
+        _raise_error_in_ok_response(response)
         result = CompleteMultipartUploadResult.new(response)
         return ObjectWriteResponse(
             headers=response.headers,
@@ -921,6 +935,7 @@ class Minio:
             extra_headers=extra_headers,
             extra_query_params=extra_query_params,
         )
+        _raise_error_in_ok_response(response)
         return ObjectWriteResponse(
             headers=response.headers,
             bucket_name=bucket_name,
@@ -1316,6 +1331,7 @@ class Minio:
             extra_headers=extra_headers,
             extra_query_params=extra_query_params,
         )
+        _raise_error_in_ok_response(response)
         return UploadPartCopyResponse(
             response=response,
             bucket_name=bucket_name,
