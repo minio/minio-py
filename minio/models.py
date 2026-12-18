@@ -2106,7 +2106,9 @@ class PostPolicy:
         """Remove previously set equals condition of an element."""
         if not element:
             raise ValueError("condition element cannot be empty")
-        self._conditions[self._EQ].pop(element)
+        self._conditions[self._EQ].pop(
+            self._trim_dollar(element), None,
+        )
 
     def add_starts_with_condition(self, element: str, value: str):
         """
@@ -2134,7 +2136,9 @@ class PostPolicy:
         """Remove previously set starts-with condition of an element."""
         if not element:
             raise ValueError("condition element cannot be empty")
-        self._conditions[self._STARTS_WITH].pop(element)
+        self._conditions[self._STARTS_WITH].pop(
+            self._trim_dollar(element), None,
+        )
 
     def add_content_length_range_condition(  # pylint: disable=invalid-name
             self, lower_limit: int, upper_limit: int):
