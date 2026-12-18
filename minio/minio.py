@@ -713,12 +713,13 @@ class Minio:
         )
 
         element = ET.fromstring(response.data.decode())
-        if not element.text:
+        location = (element.text or "").strip()
+        if not location:
             region = "us-east-1"
-        elif element.text == "EU" and self._base_url.is_aws_host:
+        elif location == "EU" and self._base_url.is_aws_host:
             region = "eu-west-1"
         else:
-            region = element.text
+            region = location
 
         self._region_map.set(bucket_name, region)
         return region
