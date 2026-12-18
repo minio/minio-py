@@ -1643,10 +1643,14 @@ class ReplicationConfig:
             """Create new object with values from XML element."""
             status = cast(str, findtext(element, "Status", True))
             rule_id = findtext(element, "ID")
-            rule_filter = (
-                None if find(element, "Filter") is None
-                else Filter.fromxml(cast(ET.Element, find(element, "Filter")))
-            )
+            filter_element = find(element, "Filter")
+            rule_filter: Optional[Filter] = None
+            if filter_element is not None:
+                # An empty <Filter/> applies the rule to all objects.
+                rule_filter = (
+                    Filter.fromxml(filter_element) if len(filter_element)
+                    else Filter(prefix="")
+                )
             destination = (
                 None if find(element, "Destination") is None
                 else ReplicationConfig.Destination.fromxml(
