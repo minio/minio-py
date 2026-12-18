@@ -357,7 +357,11 @@ class MinioClientConfigProvider(Provider):
                     f"alias {self._alias} not found in MinIO client"
                     f"configuration file {self._filename}"
                 )
-            return Credentials(creds.get("accessKey"), creds.get("secretKey"))
+            return Credentials(
+                creds.get("accessKey"),
+                creds.get("secretKey"),
+                creds.get("sessionToken") or None,
+            )
         except (IOError, OSError) as exc:
             raise ValueError(
                 f"error in reading file {self._filename}",
