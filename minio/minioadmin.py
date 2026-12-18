@@ -711,7 +711,7 @@ class MinioAdmin:
 
     def remove_site_replication(
             self,
-            sites: Optional[str] = None,
+            sites: Optional[list[str] | str] = None,
             all_sites: bool = False,
     ) -> str:
         """Remove given sites or all sites from site replication."""
@@ -719,7 +719,9 @@ class MinioAdmin:
         if all_sites:
             data.update({"all": True})
         elif sites:
-            data.update({"sites": sites or ""})
+            data.update(
+                {"sites": [sites] if isinstance(sites, str) else sites},
+            )
         else:
             raise ValueError("either sites or all flag must be given")
         body = json.dumps(data).encode()
