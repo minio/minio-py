@@ -14,7 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import json
 import os
+import tempfile
 from unittest import TestCase
 
 from minio.credentials.providers import (AWSConfigProvider, ChainedProvider,
@@ -38,6 +40,33 @@ class CredentialsTest(TestCase):
         self.assertEqual(creds.secret_key,
                          "zuf+tfteSlswRu7BJ86wekitnifILbZam1KYY3TG")
         self.assertEqual(creds.session_token, None)
+
+    def test_credentials_session_token(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filename = os.path.join(tmpdir, "config.json")
+            with open(filename, "w", encoding="utf-8") as file:
+                json.dump(
+                    {
+                        "version": "10",
+                        "aliases": {
+                            "temp": {
+                                "url": "https://localhost:9000",
+                                "accessKey": "accessKey",
+                                "secretKey": "secret",
+                                "sessionToken": "token",
+                                "api": "S3v4",
+                                "path": "auto",
+                            },
+                        },
+                    },
+                    file,
+                )
+            creds = MinioClientConfigProvider(
+                filename=filename, alias="temp",
+            ).retrieve()
+        self.assertEqual(creds.access_key, "accessKey")
+        self.assertEqual(creds.secret_key, "secret")
+        self.assertEqual(creds.session_token, "token")
 
 
 class ChainedProviderTest(TestCase):
