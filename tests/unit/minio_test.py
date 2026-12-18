@@ -38,6 +38,16 @@ class ValidBucketName(TestCase):
     def test_bucket_name_begins_period(self):
         self.assertRaises(ValueError, check_bucket_name, '.ddmybucket', False)
 
+    def test_bucket_name_trailing_newline(self):
+        self.assertRaises(ValueError, check_bucket_name, 'mybucket\n', False)
+        self.assertRaises(ValueError, check_bucket_name, 'mybucket\n', True)
+
+    def test_region_trailing_newline(self):
+        self.assertRaises(
+            ValueError, Minio, endpoint="localhost:9000",
+            region="us-east-1\n",
+        )
+
 
 class GetURLTests(TestCase):
     def test_url_build(self):

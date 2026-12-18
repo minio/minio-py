@@ -47,14 +47,16 @@ _AWS_S3_PREFIX = (
     r'(s3(-(?!_)[a-z_\d]+(?<!-)(?<!_))*\.))'
 )
 
-_BUCKET_NAME_REGEX = re.compile(r'^[a-z0-9][a-z0-9\.\-]{1,61}[a-z0-9]$')
+# Patterns that validate a whole value end with \Z, not $: in Python, $ also
+# matches before a trailing newline.
+_BUCKET_NAME_REGEX = re.compile(r'^[a-z0-9][a-z0-9\.\-]{1,61}[a-z0-9]\Z')
 _OLD_BUCKET_NAME_REGEX = re.compile(
-    r'^[a-z0-9][a-z0-9_\.\-\:]{1,61}[a-z0-9]$',
+    r'^[a-z0-9][a-z0-9_\.\-\:]{1,61}[a-z0-9]\Z',
     re.IGNORECASE,
 )
 _IPV4_REGEX = re.compile(
     r'^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\.){3}'
-    r'(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$'
+    r'(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\Z'
 )
 _HOSTNAME_REGEX = re.compile(
     r'^((?!-)(?!_)[a-z_\d-]{1,63}(?<!-)(?<!_)\.)*'
@@ -76,7 +78,7 @@ _AWS_ELB_ENDPOINT_REGEX = re.compile(
 )
 _AWS_S3_PREFIX_REGEX = re.compile(_AWS_S3_PREFIX, re.IGNORECASE)
 REGION_REGEX = re.compile(
-    r'^((?!_)(?!-)[a-z_\d-]{1,63}(?<!-)(?<!_))$',
+    r'^((?!_)(?!-)[a-z_\d-]{1,63}(?<!-)(?<!_))\Z',
     re.IGNORECASE,
 )
 
