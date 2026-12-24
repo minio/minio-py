@@ -3673,6 +3673,7 @@ class Minio:
             bucket_name=bucket_name,
             object_name=object_name,
             headers=headers,
+            region=region,
         )
         upload_id = cmu_response.result.upload_id
         ssec_headers = (
@@ -3707,6 +3708,7 @@ class Minio:
                         upload_id=upload_id,
                         part_number=part_number,
                         headers=headers,
+                        region=region,
                     )
                     total_parts.append(response.part)
                     continue
@@ -3724,6 +3726,7 @@ class Minio:
                         upload_id=upload_id,
                         part_number=part_number,
                         headers=headers_copy,
+                        region=region,
                     )
                     total_parts.append(response.part)
                     offset += length
@@ -3733,6 +3736,7 @@ class Minio:
                 object_name=object_name,
                 upload_id=upload_id,
                 parts=total_parts,
+                region=region,
             )
         except Exception as exc:
             if upload_id:
@@ -3740,6 +3744,7 @@ class Minio:
                     bucket_name=bucket_name,
                     object_name=object_name,
                     upload_id=upload_id,
+                    region=region,
                 )
             raise exc
 
@@ -4063,6 +4068,7 @@ class Minio:
                         "headers": headers,
                         "upload_id": upload_id,
                         "part_number": part_number,
+                        "region": region,
                     }
                     cast(ThreadPool, pool).add_task(
                         self._upload_part_task, kwargs,
@@ -4075,6 +4081,7 @@ class Minio:
                         headers=headers,
                         upload_id=upload_id,
                         part_number=part_number,
+                        region=region,
                     )
                     parts.append(response.part)
 
@@ -4091,6 +4098,7 @@ class Minio:
                 upload_id=cast(str, upload_id),
                 parts=parts,
                 ssec=sse if isinstance(sse, SseCustomerKey) else None,
+                region=region,
             )
         except Exception as exc:
             if upload_id:
@@ -4098,6 +4106,7 @@ class Minio:
                     bucket_name=bucket_name,
                     object_name=object_name,
                     upload_id=upload_id,
+                    region=region,
                 )
             raise exc
 
@@ -4254,6 +4263,7 @@ class Minio:
         head_response = self._head_object(
             bucket_name=bucket_name,
             object_name=object_name,
+            region=region,
         )
         write_offset = cast(int, head_response.size)
 
