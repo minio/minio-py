@@ -286,7 +286,8 @@ class AWSConfigProvider(Provider):
 
     def retrieve(self) -> Credentials:
         """Retrieve credentials from AWS configuration file."""
-        parser = configparser.ConfigParser()
+        # AWS tools take values as is; '%' has no special meaning.
+        parser = configparser.ConfigParser(interpolation=None)
         parser.read(self._filename)
         access_key = parser.get(
             self._profile,
