@@ -724,12 +724,12 @@ class MinioAdmin:
             )
         else:
             raise ValueError("either sites or all flag must be given")
-        body = json.dumps(data).encode()
+        # Unlike add and edit, the server expects this body unencrypted.
         response = self._url_open(
             method="PUT",
             command=_COMMAND.SITE_REPLICATION_REMOVE,
             query_params=HTTPQueryDict({"api-version": "1"}),
-            body=encrypt(body, self._provider.retrieve().secret_key),
+            body=json.dumps(data).encode(),
         )
         return response.data.decode()
 

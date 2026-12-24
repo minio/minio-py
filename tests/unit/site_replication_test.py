@@ -15,13 +15,9 @@
 # limitations under the License.
 
 import json
-from io import BytesIO
 from unittest import TestCase, mock
 
-from urllib3.response import HTTPResponse
-
 from minio.credentials import StaticProvider
-from minio.crypto import decrypt
 from minio.minioadmin import MinioAdmin
 
 
@@ -33,11 +29,8 @@ class RemoveSiteReplicationTest(TestCase):
         )
         admin._url_open = mock.Mock(return_value=mock.Mock(data=b""))
         admin.remove_site_replication(**kwargs)
-        body = admin._url_open.call_args.kwargs["body"]
-        return json.loads(decrypt(
-            HTTPResponse(body=BytesIO(body), preload_content=False),
-            "minio123",
-        ))
+        # The server does not decrypt this body.
+        return json.loads(admin._url_open.call_args.kwargs["body"])
 
     def test_remove_all_sites(self):
         self.assertEqual(self._sent_body(all_sites=True), {"all": True})
