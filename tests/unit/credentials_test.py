@@ -15,12 +15,15 @@
 # limitations under the License.
 
 import os
-from unittest import TestCase
+from unittest import TestCase, mock
+from urllib.parse import parse_qs
 
 from minio.credentials.providers import (AWSConfigProvider, ChainedProvider,
-                                         EnvAWSProvider, EnvMinioProvider,
+                                         ClientGrantsProvider, EnvAWSProvider,
+                                         EnvMinioProvider,
+                                         LdapIdentityProvider,
                                          MinioClientConfigProvider,
-                                         StaticProvider)
+                                         StaticProvider, WebIdentityProvider)
 
 CONFIG_JSON_SAMPLE = "tests/unit/config.json.sample"
 CREDENTIALS_SAMPLE = "tests/unit/credentials.sample"
@@ -212,3 +215,76 @@ class StaticProviderTest(TestCase):
         self.assertEqual(creds.access_key, "UXHW")
         self.assertEqual(creds.secret_key, "SECRET")
         self.assertEqual(creds.session_token, None)
+
+
+class StsFormBodyTest(TestCase):
+    """
+    Secrets must be sent in the request body. In the URL, they end up in error
+    messages and access logs.
+    """
+
+    def _check(self, provider, name, params):
+        response = mock.Mock(status=200, data=f"""
+<{name}Response xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <{name}Result>
+    <Credentials>
+      <AccessKeyId>access</AccessKeyId>
+      <SecretAccessKey>secret</SecretAccessKey>
+      <SessionToken>token</SessionToken>
+      <Expiration>2099-01-01T00:00:00Z</Expiration>
+    </Credentials>
+  </{name}Result>
+</{name}Response>""".encode())
+        self.http_client.urlopen.return_value = response
+        self.assertEqual(provider.retrieve().access_key, "access")
+
+        args, kwargs = self.http_client.urlopen.call_args
+        self.assertEqual(args, ("POST", "https://sts.example.com"))
+        self.assertEqual(
+            kwargs["headers"]["Content-Type"],
+            "application/x-www-form-urlencoded",
+        )
+        self.assertEqual(
+            parse_qs(kwargs["body"]),
+            {
+                "Action": [name],
+                "Version": ["2011-06-15"],
+                "DurationSeconds": ["900"],
+                **params,
+            },
+        )
+
+    def setUp(self):
+        self.http_client = mock.Mock()
+        self.args = {
+            "sts_endpoint": "https://sts.example.com",
+            "http_client": self.http_client,
+            "duration_seconds": 900,
+        }
+
+    def test_ldap_identity(self):
+        self._check(
+            LdapIdentityProvider(
+                ldap_username="user", ldap_password="p&ss", **self.args,
+            ),
+            "AssumeRoleWithLDAPIdentity",
+            {"LDAPUsername": ["user"], "LDAPPassword": ["p&ss"]},
+        )
+
+    def test_web_identity(self):
+        self._check(
+            WebIdentityProvider(
+                jwt_provider_func=lambda: {"access_token": "jwt"}, **self.args,
+            ),
+            "AssumeRoleWithWebIdentity",
+            {"WebIdentityToken": ["jwt"]},
+        )
+
+    def test_client_grants(self):
+        self._check(
+            ClientGrantsProvider(
+                jwt_provider_func=lambda: {"access_token": "jwt"}, **self.args,
+            ),
+            "AssumeRoleWithClientGrants",
+            {"Token": ["jwt"]},
+        )
