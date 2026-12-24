@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import io
 from unittest import TestCase
 
 from minio import Minio
@@ -59,3 +60,27 @@ class PutObjectTest(TestCase):
                 data=-1,
                 length=iter([1, 2, 3]),
             )
+
+    def test_read_part_data_short_reads(self):
+        class ShortReader(io.BytesIO):
+            """Return at most 3 bytes per read, as sockets and pipes may."""
+
+            def read(self, size=-1):
+                return super().read(min(size, 3))
+
+        data = b"0123456789"
+        for size, part_data, expected in (
+                (8, b"", b"01234567"),
+                (8, b"x", b"x0123456"),
+                (20, b"", data),
+                (1, b"x", b"x"),
+                (0, b"", b""),
+        ):
+            with self.subTest(size=size, part_data=part_data):
+                self.assertEqual(
+                    Minio._read_part_data(
+                        stream=ShortReader(data), size=size,
+                        part_data=part_data,
+                    ),
+                    expected,
+                )

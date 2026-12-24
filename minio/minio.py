@@ -340,13 +340,16 @@ class Minio:
             update_hashers(hashers, part_data, initial_length)
         elif peek > 0:
             initial_length = peek
+        # Join the chunks once at the end; appending each one to bytes copies
+        # all previous data again.
+        chunks = [part_data] if part_data else []
         while size:
             data = stream.read(size)
             if not data:
                 break  # EOF reached
             if not isinstance(data, bytes):
                 raise ValueError("read() must return 'bytes' object")
-            part_data += data
+            chunks.append(data)
             size -= len(data)
             update_hashers(
                 hashers,
@@ -355,7 +358,7 @@ class Minio:
             )
             if progress:
                 progress.update(len(data))
-        return part_data
+        return b"".join(chunks)
 
     @staticmethod
     def _gen_read_headers(
