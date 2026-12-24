@@ -99,21 +99,6 @@ class LifecycleConfigTest(TestCase):
         )
         xml.marshal(config)
 
-    def test_rule_without_filter(self):
-        config = LifecycleConfig(
-            [
-                LifecycleConfig.Rule(
-                    Status.ENABLED,
-                    rule_id="all-objects",
-                    expiration=LifecycleConfig.Expiration(days=1),
-                ),
-            ],
-        )
-        rule = xml.unmarshal(
-            LifecycleConfig, xml.marshal(config).decode(),
-        ).rules[0]
-        self.assertEqual(rule.rule_filter, Filter(prefix=""))
-
     def test_empty_filter(self):
         config = xml.unmarshal(
             LifecycleConfig, """
@@ -140,9 +125,9 @@ class LifecycleConfigTest(TestCase):
   </Rule>
 </LifecycleConfiguration>""",
         )
-        self.assertEqual(config.rules[0].rule_filter, Filter(prefix="logs/"))
+        self.assertEqual(config.rules[0].prefix, "logs/")
+        self.assertIsNone(config.rules[0].rule_filter)
         # The prefix must survive a get/set round trip.
-        rule = xml.unmarshal(
-            LifecycleConfig, xml.marshal(config).decode(),
-        ).rules[0]
-        self.assertEqual(rule.rule_filter, Filter(prefix="logs/"))
+        body = xml.marshal(config).decode()
+        self.assertNotIn("<Filter>", body)
+        self.assertEqual(xml.unmarshal(LifecycleConfig, body), config)

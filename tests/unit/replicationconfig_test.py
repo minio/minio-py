@@ -77,3 +77,24 @@ class ReplicationConfigTest(TestCase):
 </ReplicationConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_empty_filter(self):
+        config = xml.unmarshal(
+            ReplicationConfig, """
+<ReplicationConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Role>arn:aws:iam::123456789012:role/replication</Role>
+  <Rule>
+    <ID>all-objects</ID>
+    <Priority>1</Priority>
+    <Status>Enabled</Status>
+    <Filter/>
+    <DeleteMarkerReplication><Status>Disabled</Status></DeleteMarkerReplication>
+    <Destination><Bucket>arn:aws:s3:::destination</Bucket></Destination>
+  </Rule>
+</ReplicationConfiguration>""",
+        )
+        self.assertEqual(config.rules[0].rule_filter, Filter(prefix=""))
+        rule = xml.unmarshal(
+            ReplicationConfig, xml.marshal(config).decode(),
+        ).rules[0]
+        self.assertEqual(rule.rule_filter, Filter(prefix=""))

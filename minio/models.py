@@ -120,6 +120,9 @@ class Filter:
     @classmethod
     def fromxml(cls: Type[Filter], element: ET.Element) -> Filter:
         """Create new object with values from XML element."""
+        if len(element) == 0:
+            # An empty <Filter/> matches all objects.
+            return cls(prefix="")
         return cls(
             and_operator=(
                 None if find(element, "And") is None
@@ -847,6 +850,7 @@ class LifecycleConfig:
         noncurrent_version_transition: Optional[
             LifecycleConfig.NoncurrentVersionTransition] = None
         transition: Optional[LifecycleConfig.Transition] = None
+        prefix: Optional[str] = None  # legacy; superseded by rule_filter
 
         def __post_init__(self):
             Status.check(self.status)
@@ -874,20 +878,11 @@ class LifecycleConfig:
         ) -> LifecycleConfig.Rule:
             """Create new object with values from XML element."""
             status = cast(str, findtext(element, "Status", True))
-            filter_element = find(element, "Filter")
-            rule_filter: Optional[Filter] = None
-            if filter_element is not None:
-                # An empty <Filter/> applies the rule to all objects.
-                rule_filter = (
-                    Filter.fromxml(filter_element) if len(filter_element)
-                    else Filter(prefix="")
-                )
-            else:
-                # Rules created with the legacy top-level <Prefix> element
-                # carry their prefix there instead of in <Filter>.
-                prefix = findtext(element, "Prefix")
-                if prefix is not None:
-                    rule_filter = Filter(prefix=prefix)
+            rule_filter = (
+                None if find(element, "Filter") is None
+                else Filter.fromxml(cast(ET.Element, find(element, "Filter")))
+            )
+            prefix = findtext(element, "Prefix")
             rule_id = findtext(element, "ID")
             abort_incomplete_multipart_upload = (
                 None if find(element, "AbortIncompleteMultipartUpload") is None
@@ -942,6 +937,7 @@ class LifecycleConfig:
                 noncurrent_version_expiration=noncurrent_version_expiration,
                 noncurrent_version_transition=noncurrent_version_transition,
                 transition=transition,
+                prefix=prefix,
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -949,12 +945,14 @@ class LifecycleConfig:
             if element is None:
                 raise ValueError("element must be provided")
             SubElement(element, "Status", self.status)
-            # S3 requires a <Filter> (or legacy <Prefix>) in every rule; a
-            # rule without a filter applies to all objects, which is an empty
-            # prefix filter.
-            (self.rule_filter or Filter(prefix="")).toxml(
-                SubElement(element, "Filter"),
-            )
+            if self.prefix is not None:
+                SubElement(element, "Prefix", self.prefix)
+            if self.rule_filter or self.prefix is None:
+                # S3 requires either <Filter> or <Prefix> in every rule; an
+                # empty prefix filter applies the rule to all objects.
+                (self.rule_filter or Filter(prefix="")).toxml(
+                    SubElement(element, "Filter"),
+                )
             if self.rule_id is not None:
                 SubElement(element, "ID", self.rule_id)
             if self.abort_incomplete_multipart_upload:
