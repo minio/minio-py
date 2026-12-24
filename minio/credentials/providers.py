@@ -94,6 +94,26 @@ def _user_home_dir() -> str:
     )
 
 
+def _post_form(
+        http_client: PoolManager,
+        url: str,
+        params: dict[str, str],
+) -> HTTPResponse:
+    """
+    Send parameters as form in the request body. They contain secrets, which
+    in a URL end up in error messages and access logs.
+    """
+    return _urlopen(
+        http_client,
+        "POST",
+        url,
+        body=urlencode(params),
+        headers=HTTPHeaderDict(
+            {"Content-Type": "application/x-www-form-urlencoded"},
+        ),
+    )
+
+
 class Provider(ABC):  # pylint: disable=too-few-public-methods
     """Credential retriever."""
 
@@ -572,7 +592,8 @@ class LdapIdentityProvider(Provider):
         if token_revoke_type:
             query_params["TokenRevokeType"] = token_revoke_type
 
-        self._sts_endpoint = sts_endpoint + "?" + urlencode(query_params)
+        self._sts_endpoint = sts_endpoint
+        self._params = query_params
         self._http_client = http_client or PoolManager(
             retries=Retry(
                 total=5,
@@ -588,11 +609,7 @@ class LdapIdentityProvider(Provider):
         if self._credentials and not self._credentials.is_expired():
             return self._credentials
 
-        res = _urlopen(
-            self._http_client,
-            "POST",
-            self._sts_endpoint,
-        )
+        res = _post_form(self._http_client, self._sts_endpoint, self._params)
 
         self._credentials = _parse_credentials(
             res.data.decode(), "AssumeRoleWithLDAPIdentityResult",
@@ -698,8 +715,9 @@ class WebIdentityClientGrantsProvider(Provider, ABC):
             query_params["Action"] = "AssumeRoleWithClientGrants"
             query_params["Token"] = access_token
 
-        url = self._sts_endpoint + "?" + urlencode(query_params)
-        res = _urlopen(self._http_client, "POST", url)
+        res = _post_form(
+            self._http_client, self._sts_endpoint, query_params,
+        )
 
         self._credentials = _parse_credentials(
             res.data.decode(),
