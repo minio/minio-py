@@ -161,6 +161,11 @@ class AWSConfigProviderTest(TestCase):
         self.assertEqual(creds.secret_key, "secret")
         self.assertEqual(creds.session_token, None)
 
+    def test_file_aws_percent_in_secret_key(self):
+        os.environ.clear()
+        provider = AWSConfigProvider(CREDENTIALS_SAMPLE, "with_percent")
+        self.assertEqual(provider.retrieve().secret_key, "se%cr%%et")
+
     def test_file_aws_no_creds(self):
         os.environ.clear()
         provider = AWSConfigProvider(
