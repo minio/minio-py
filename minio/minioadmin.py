@@ -553,23 +553,22 @@ class MinioAdmin:
 
     def config_get(self, key: Optional[str] = None) -> str:
         """Get configuration parameters."""
-        response = None
-        try:
+        if not key:
+            # List available keys; this response is not encrypted.
             response = self._url_open(
                 method="GET",
-                command=_COMMAND.GET_CONFIG,
-                query_params=HTTPQueryDict({"key": key or "", "subSys": ""}),
-                preload_content=False,
+                command=_COMMAND.HELP_CONFIG,
+                query_params=HTTPQueryDict({"key": "", "subSys": ""}),
             )
-            if key is None:
-                return response.read().decode()
-            return decrypt(
-                response, self._provider.retrieve().secret_key,
-            ).decode()
-        finally:
-            if response:
-                response.close()
-                response.release_conn()
+            return response.data.decode()
+
+        response = self._url_open(
+            method="GET",
+            command=_COMMAND.GET_CONFIG,
+            query_params=HTTPQueryDict({"key": key}),
+            preload_content=False,
+        )
+        return self._decrypt_response(response)
 
     def config_set(
             self,
