@@ -1078,10 +1078,10 @@ class MinioAdmin:
         """Site replication peer information."""
         deployment_id: str
         endpoint: str
-        bucket_bandwidth_limit: str
-        bucket_bandwidth_set: str
+        bucket_bandwidth_limit: int
+        bucket_bandwidth_set: bool
         name: Optional[str] = None
-        sync_status: Optional[str] = None
+        sync_status: Optional[str | bool] = None
         bucket_bandwidth_updated_at: Optional[datetime] = None
 
         def to_dict(self):
@@ -1097,7 +1097,10 @@ class MinioAdmin:
             if self.name:
                 data["name"] = self.name
             if self.sync_status is not None:
-                data["sync"] = "enable" if self.sync_status else "disable"
+                data["sync"] = (
+                    self.sync_status if isinstance(self.sync_status, str)
+                    else "enable" if self.sync_status else "disable"
+                )
             if self.bucket_bandwidth_updated_at:
                 data["defaultbandwidth"]["updatedAt"] = to_iso8601utc(
                     self.bucket_bandwidth_updated_at,
