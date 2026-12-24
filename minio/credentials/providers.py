@@ -35,6 +35,7 @@ from typing import Callable, Optional, cast
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import certifi
+from urllib3.exceptions import HTTPError
 from urllib3.poolmanager import PoolManager
 from urllib3.util import Retry, parse_url
 
@@ -204,6 +205,9 @@ class AssumeRoleProvider(Provider):
 class ChainedProvider(Provider):
     """Chained credential provider."""
 
+    # No credentials, service not reachable, file not readable or malformed.
+    _ERRORS = (ValueError, HTTPError, OSError, configparser.Error)
+
     def __init__(self, providers: list[Provider]):
         self._providers = providers
         self._provider: Optional[Provider] = None
@@ -218,20 +222,21 @@ class ChainedProvider(Provider):
             try:
                 self._credentials = self._provider.retrieve()
                 return self._credentials
-            except ValueError:
+            except self._ERRORS:
                 # Ignore this error and iterate other providers.
                 pass
 
+        error: Optional[Exception] = None
         for provider in self._providers:
             try:
                 self._credentials = provider.retrieve()
                 self._provider = provider
                 return self._credentials
-            except ValueError:
+            except self._ERRORS as exc:
                 # Ignore this error and iterate other providers.
-                pass
+                error = exc
 
-        raise ValueError("All providers fail to fetch credentials")
+        raise ValueError("All providers fail to fetch credentials") from error
 
 
 class EnvAWSProvider(Provider):
