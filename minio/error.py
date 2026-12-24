@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Optional, Type
 
+import urllib3
+
 from .compat import HTTPResponse
 from .xml import ET, findtext
 
@@ -54,6 +56,9 @@ class ServerError(MinioException):
     def __init__(self, message: str, status_code: int):
         self._status_code = status_code
         super().__init__(message)
+
+    def __reduce__(self):
+        return type(self), (self.args[0], self._status_code)
 
     @property
     def status_code(self) -> int:
@@ -130,6 +135,27 @@ class S3Error(MinioException):
                 "does not allow attribute deletion"
             )
         object.__delattr__(self, name)
+
+    def __reduce__(self):
+        response = self.response
+        if response is not None:
+            # Leave out the connection, which cannot be pickled.
+            response = urllib3.HTTPResponse(
+                body=response.data,
+                headers=response.headers,
+                status=response.status,
+                reason=response.reason,
+            )
+        return type(self), (
+            response,
+            self.code,
+            self.message,
+            self.resource,
+            self.request_id,
+            self.host_id,
+            self.bucket_name,
+            self.object_name,
+        )
 
     @classmethod
     def new(cls: Type[S3Error], response: HTTPResponse) -> S3Error:
