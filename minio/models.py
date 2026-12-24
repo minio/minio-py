@@ -120,6 +120,9 @@ class Filter:
     @classmethod
     def fromxml(cls: Type[Filter], element: ET.Element) -> Filter:
         """Create new object with values from XML element."""
+        if len(element) == 0:
+            # An empty <Filter/> matches all objects.
+            return cls(prefix="")
         return cls(
             and_operator=(
                 None if find(element, "And") is None
@@ -847,6 +850,7 @@ class LifecycleConfig:
         noncurrent_version_transition: Optional[
             LifecycleConfig.NoncurrentVersionTransition] = None
         transition: Optional[LifecycleConfig.Transition] = None
+        prefix: Optional[str] = None  # legacy; superseded by rule_filter
 
         def __post_init__(self):
             Status.check(self.status)
@@ -878,6 +882,7 @@ class LifecycleConfig:
                 None if find(element, "Filter") is None
                 else Filter.fromxml(cast(ET.Element, find(element, "Filter")))
             )
+            prefix = findtext(element, "Prefix")
             rule_id = findtext(element, "ID")
             abort_incomplete_multipart_upload = (
                 None if find(element, "AbortIncompleteMultipartUpload") is None
@@ -932,6 +937,7 @@ class LifecycleConfig:
                 noncurrent_version_expiration=noncurrent_version_expiration,
                 noncurrent_version_transition=noncurrent_version_transition,
                 transition=transition,
+                prefix=prefix,
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -939,8 +945,14 @@ class LifecycleConfig:
             if element is None:
                 raise ValueError("element must be provided")
             SubElement(element, "Status", self.status)
-            if self.rule_filter:
-                self.rule_filter.toxml(SubElement(element, "Filter"))
+            if self.prefix is not None:
+                SubElement(element, "Prefix", self.prefix)
+            if self.rule_filter or self.prefix is None:
+                # S3 requires either <Filter> or <Prefix> in every rule; an
+                # empty prefix filter applies the rule to all objects.
+                (self.rule_filter or Filter(prefix="")).toxml(
+                    SubElement(element, "Filter"),
+                )
             if self.rule_id is not None:
                 SubElement(element, "ID", self.rule_id)
             if self.abort_incomplete_multipart_upload:
