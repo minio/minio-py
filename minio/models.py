@@ -2534,16 +2534,18 @@ class AccessControlPolicy:
         }
         acls: dict[str, str] = {}
         for grant in self.access_control_list.grants:
-            if (
-                    not grant or
-                    not grant.permission or
-                    not grant.grantee or
-                    not grant.grantee.grantee_id
-            ):
+            if not grant or not grant.permission or not grant.grantee:
                 continue
-            value = mapping.get(grant.permission)
-            if value:
-                acls[value] = "id=" + grant.grantee.grantee_id
+            if grant.grantee.uri:
+                grantee = "uri=" + grant.grantee.uri
+            elif grant.grantee.grantee_id:
+                grantee = "id=" + grant.grantee.grantee_id
+            else:
+                continue
+            header = mapping[grant.permission]
+            acls[header] = (
+                f"{acls[header]}, {grantee}" if header in acls else grantee
+            )
         return acls
 
     @dataclass(frozen=True)
@@ -2605,7 +2607,11 @@ class AccessControlPolicy:
                 element: ET.Element,
         ) -> AccessControlPolicy.Grantee:
             """Create new object with values from XML element."""
-            grantee_type = findtext(element, "Type")
+            # S3 sends the type as attribute, MinIO also as element.
+            grantee_type = (
+                element.get("{http://www.w3.org/2001/XMLSchema-instance}type")
+                or findtext(element, "Type")
+            )
             return cls(
                 display_name=findtext(element, "DisplayName"),
                 email_address=findtext(element, "EmailAddress"),
