@@ -921,12 +921,14 @@ class Minio:
             extra_headers=extra_headers,
             extra_query_params=extra_query_params,
         )
+        result = unmarshal(CopyObjectResult, response.data.decode())
         return ObjectWriteResponse(
             headers=response.headers,
             bucket_name=bucket_name,
             region=region or self._region_map.get(bucket_name) or "",
             object_name=object_name,
-            result=unmarshal(CopyObjectResult, response.data.decode()),
+            etag=result.etag,
+            result=result,
         )
 
     def _create_bucket(
