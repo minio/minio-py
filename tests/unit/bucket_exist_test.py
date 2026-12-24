@@ -74,3 +74,34 @@ class BucketExists(TestCase):
         )
         false_result = client.bucket_exists(bucket_name='goodbye')
         self.assertFalse(false_result)
+
+    @mock.patch('urllib3.PoolManager')
+    def test_bucket_exists_region_changed(self, mock_connection):
+        mock_server = MockConnection()
+        mock_connection.return_value = mock_server
+        client = Minio(
+            endpoint='localhost:9000', access_key='access',
+            secret_key='secret',
+        )
+        # The bucket was recreated in another region after its region was
+        # cached. HEAD has no error body, only the region header.
+        client._region_map.set('hello', 'us-west-2')
+        mock_server.mock_add_request(
+            MockResponse('HEAD',
+                         'https://localhost:9000/hello',
+                         {}, 400, {'x-amz-bucket-region': 'eu-west-1'},
+                         content=b'')
+        )
+        mock_server.mock_add_request(
+            MockResponse('GET',
+                         'https://localhost:9000/hello?location=',
+                         {}, 200,
+                         content=b'<LocationConstraint>eu-west-1'
+                                 b'</LocationConstraint>')
+        )
+        mock_server.mock_add_request(
+            MockResponse('HEAD', 'https://localhost:9000/hello', {}, 200)
+        )
+        self.assertTrue(client.bucket_exists(bucket_name='hello'))
+        self.assertEqual(mock_server.requests, [])
+        self.assertEqual(client._region_map.get('hello'), 'eu-west-1')

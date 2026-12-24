@@ -739,15 +739,12 @@ class Minio:
             extra_query_params: Optional[HTTPQueryDict] = None,
     ) -> HTTPResponse:
         """Execute HTTP request."""
-        region = self._get_region(
-            bucket_name=bucket_name,
-            region=region,
-        )
-
         try:
             return self._url_open(
                 method=method,
-                region=region,
+                region=self._get_region(
+                    bucket_name=bucket_name, region=region,
+                ),
                 bucket_name=bucket_name,
                 object_name=object_name,
                 body=body,
@@ -762,11 +759,14 @@ class Minio:
             if exc.code != "RetryHead":
                 raise
 
-        # Retry only once on RetryHead error.
+        # Retry only once on RetryHead error. The cached region was wrong and
+        # has been removed, so this looks up the current one.
         try:
             return self._url_open(
                 method=method,
-                region=region,
+                region=self._get_region(
+                    bucket_name=bucket_name, region=region,
+                ),
                 bucket_name=bucket_name,
                 object_name=object_name,
                 body=body,
