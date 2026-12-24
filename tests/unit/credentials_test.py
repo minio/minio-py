@@ -14,8 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import configparser
 import os
-from unittest import TestCase
+from unittest import TestCase, mock
+
+from urllib3.exceptions import MaxRetryError
 
 from minio.credentials.providers import (AWSConfigProvider, ChainedProvider,
                                          EnvAWSProvider, EnvMinioProvider,
@@ -84,6 +87,24 @@ class ChainedProviderTest(TestCase):
         self.assertEqual(creds.access_key, "access_minio")
         self.assertEqual(creds.secret_key, "secret_minio")
         self.assertEqual(creds.session_token, None)
+
+    def test_chain_retrieve_provider_errors(self):
+        for error in (
+                MaxRetryError(None, "http://169.254.169.254"),
+                FileNotFoundError("token file"),
+                configparser.MissingSectionHeaderError("credentials", 1, ""),
+        ):
+            with self.subTest(error=type(error).__name__):
+                failing = mock.Mock()
+                failing.retrieve.side_effect = error
+                static = StaticProvider("access", "secret")
+                self.assertEqual(
+                    ChainedProvider([failing, static]).retrieve(),
+                    static.retrieve(),
+                )
+                with self.assertRaises(ValueError) as context:
+                    ChainedProvider([failing]).retrieve()
+                self.assertIs(context.exception.__cause__, error)
 
 
 class EnvAWSProviderTest(TestCase):
