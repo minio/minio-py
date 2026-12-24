@@ -240,6 +240,29 @@ def normalize_headers(headers: Optional[HTTPHeaderDict]) -> HTTPHeaderDict:
     return normalized_headers
 
 
+def endpoint_url(endpoint: str, secure: bool) -> str:
+    """Make endpoint URL from host[:port] or http(s) URL endpoint."""
+    # A "://" preceded by a path, query or fragment delimiter is not a
+    # scheme separator, so such an endpoint is treated as host[:port].
+    index = endpoint.find("://")
+    if index == 0 or (
+            index > 0 and not any(c in endpoint[:index] for c in "/?#")
+    ):
+        scheme = endpoint[:index].lower()
+        if scheme not in ("http", "https"):
+            raise ValueError(
+                f"endpoint scheme '{scheme}' is unsupported; "
+                "use http or https or omit the scheme",
+            )
+        if secure != (scheme == "https"):
+            raise ValueError(
+                f"endpoint scheme '{scheme}' conflicts with secure={secure}; "
+                "remove the scheme from the endpoint or set secure to match",
+            )
+        return endpoint
+    return ("https://" if secure else "http://") + endpoint
+
+
 def parse_url(endpoint: str) -> urllib.parse.SplitResult:
     """Parse url string."""
 
@@ -280,7 +303,8 @@ def parse_url(endpoint: str) -> urllib.parse.SplitResult:
             (url.scheme == "http" and url.port == 80) or
             (url.scheme == "https" and url.port == 443)
     ):
-        url = url_replace(url=url, netloc=host)
+        # url.hostname has no brackets around an IPv6 address.
+        url = url_replace(url=url, netloc=f"[{host}]" if ":" in host else host)
 
     return url
 

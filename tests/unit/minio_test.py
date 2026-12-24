@@ -147,6 +147,46 @@ class GetURLTests(TestCase):
         with self.assertRaises(ValueError):
             Minio(endpoint='http://')
 
+    def test_minio_endpoint_with_scheme(self):
+        client = Minio(endpoint='https://localhost:9000')
+        self.assertEqual(
+            urlunsplit(client._base_url.build(
+                method="GET", region="us-east-1", bucket_name="bucket",
+            )),
+            "https://localhost:9000/bucket",
+        )
+        client = Minio(endpoint='HTTP://localhost:9000', secure=False)
+        self.assertEqual(
+            urlunsplit(client._base_url.build(
+                method="GET", region="us-east-1", bucket_name="bucket",
+            )),
+            "http://localhost:9000/bucket",
+        )
+
+    def test_minio_endpoint_ipv6_default_port(self):
+        for endpoint, secure, expected in (
+                ("[::1]:443", True, "https://[::1]/bucket"),
+                ("[::1]:80", False, "http://[::1]/bucket"),
+                ("[::1]:9000", True, "https://[::1]:9000/bucket"),
+        ):
+            client = Minio(endpoint=endpoint, secure=secure)
+            self.assertEqual(
+                urlunsplit(client._base_url.build(
+                    method="GET", region="us-east-1", bucket_name="bucket",
+                )),
+                expected,
+            )
+
+    def test_minio_endpoint_scheme_conflicts_with_secure(self):
+        with self.assertRaisesRegex(ValueError, "conflicts with secure"):
+            Minio(endpoint='http://localhost:9000')
+        with self.assertRaisesRegex(ValueError, "conflicts with secure"):
+            Minio(endpoint='https://localhost:9000', secure=False)
+
+    def test_minio_endpoint_unsupported_scheme(self):
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            Minio(endpoint='ftp://localhost:9000')
+
 
 class UserAgentTests(TestCase):
     def test_default_user_agent(self):
