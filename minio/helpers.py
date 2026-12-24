@@ -113,6 +113,15 @@ class RegionMap:
             self._map.pop(bucket_name, None)
 
 
+# Request headers whose value alone gives access to data or credentials, so
+# trace output must not show it.
+_SECRET_HEADERS = {
+    "x-amz-security-token",
+    "x-amz-server-side-encryption-customer-key",
+    "x-amz-copy-source-server-side-encryption-customer-key",
+}
+
+
 def headers_to_strings(
         headers: Mapping[str, str | list[str] | tuple[str]],
         titled_key: bool = False,
@@ -120,6 +129,8 @@ def headers_to_strings(
     """Convert HTTP headers to multi-line string."""
     values = []
     for key, value in headers.items():
+        if titled_key and key.lower() in _SECRET_HEADERS:
+            value = "*REDACTED*"
         key = key.title() if titled_key else key
         for item in value if isinstance(value, (list, tuple)) else [value]:
             item = re.sub(

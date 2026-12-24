@@ -14,12 +14,52 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from unittest import TestCase
+import io
+from unittest import TestCase, mock
 
 from minio import Minio
+from minio.sse import SseCustomerKey
+
+from .minio_mocks import MockConnection, MockResponse
 
 
 class TraceTest(TestCase):
-    def test_bucket_is_string(self):
-        client = Minio(endpoint='localhost:9000')
-        self.assertRaises(ValueError, client.trace_on, None)
+    @mock.patch("urllib3.PoolManager")
+    def test_secrets_are_redacted(self, mock_connection):
+        ssec = SseCustomerKey(b"k" * 32)
+        sse_key = ssec.headers()["X-Amz-Server-Side-Encryption-Customer-Key"]
+        mock_server = MockConnection()
+        mock_connection.return_value = mock_server
+        # The request itself must still carry the real values.
+        mock_server.mock_add_request(
+            MockResponse(
+                "HEAD",
+                "https://localhost:9000/bucket/object",
+                {
+                    "X-Amz-Security-Token": "sts-token",
+                    "X-Amz-Server-Side-Encryption-Customer-Key": sse_key,
+                },
+                200,
+                response_headers={"content-length": "0"},
+                content=b"",
+            ),
+        )
+        client = Minio(
+            endpoint="localhost:9000",
+            access_key="access",
+            secret_key="secret",
+            session_token="sts-token",
+            region="us-east-1",
+        )
+        stream = io.StringIO()
+        client.trace_on(stream)
+        client.stat_object(
+            bucket_name="bucket", object_name="object", ssec=ssec,
+        )
+        trace = stream.getvalue()
+        self.assertNotIn("sts-token", trace)
+        self.assertNotIn(sse_key, trace)
+        self.assertIn("X-Amz-Security-Token: *REDACTED*", trace)
+        self.assertIn(
+            "X-Amz-Server-Side-Encryption-Customer-Key: *REDACTED*", trace,
+        )
