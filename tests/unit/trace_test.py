@@ -24,6 +24,10 @@ from .minio_mocks import MockConnection, MockResponse
 
 
 class TraceTest(TestCase):
+    def test_bucket_is_string(self):
+        client = Minio(endpoint='localhost:9000')
+        self.assertRaises(ValueError, client.trace_on, None)
+
     @mock.patch("urllib3.PoolManager")
     def test_secrets_are_redacted(self, mock_connection):
         ssec = SseCustomerKey(b"k" * 32)
