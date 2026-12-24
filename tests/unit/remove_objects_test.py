@@ -15,6 +15,7 @@
 # limitations under the License.
 
 import itertools
+from datetime import datetime
 from unittest import TestCase, mock
 
 from minio import Minio
@@ -126,3 +127,43 @@ class RemoveObjectsTest(TestCase):
         self.assertIn(b"<Key>Ab</Key>", bodies[-1])
         self.assertIn(b"<Key>c</Key>", bodies[-1])
         self.assertNotIn(b"bad", bodies[-1])
+
+    @mock.patch('urllib3.PoolManager')
+    def test_object_name_invalid_in_xml_conditions(self, mock_connection):
+        mock_server = MockConnection()
+        mock_connection.return_value = mock_server
+        mock_server.mock_add_request(
+            MockResponse('DELETE',
+                         'https://localhost:9000/hello/bad%01name',
+                         {'If-Match': 'etag',
+                          'x-amz-if-match-size': '0',
+                          'x-amz-if-match-last-modified-time':
+                              'Thu, 01 Jan 2026 00:00:00 GMT'}, 204)
+        )
+        client = Minio(endpoint='localhost:9000')
+        errors = list(client.remove_objects(
+            bucket_name="hello",
+            objects=[
+                DeleteRequest.Object(
+                    "bad\x01name",
+                    etag="etag",
+                    size=0,
+                    last_modified_time=datetime(2026, 1, 1),
+                ),
+            ],
+        ))
+        self.assertEqual(errors, [])
+        self.assertEqual(mock_server.requests, [])
+
+    @mock.patch('urllib3.PoolManager')
+    def test_object_name_invalid_in_xml_dot_segment(self, mock_connection):
+        # urllib3 would normalize the path and delete "victim" instead.
+        mock_connection.return_value = MockConnection()
+        client = Minio(endpoint='localhost:9000')
+        errors = list(client.remove_objects(
+            bucket_name="hello",
+            objects=[DeleteRequest.Object("bad\x01/../victim")],
+        ))
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0].code, "InvalidArgument")
+        self.assertEqual(errors[0].name, "bad\x01/../victim")

@@ -4744,7 +4744,26 @@ class Minio:
             extra_query_params: Optional[HTTPQueryDict] = None,
     ) -> Optional[DeleteResult.Error]:
         """Delete one object of remove_objects() with a DELETE request."""
+        try:
+            check_object_name(delete_object.name)
+        except ValueError as exc:
+            # The URL cannot carry this name; report it like the errors of
+            # other objects so that the rest are still deleted.
+            return DeleteResult.Error(
+                code="InvalidArgument",
+                message=str(exc),
+                name=delete_object.name,
+                version_id=delete_object.version_id,
+            )
         headers = HTTPHeaderDict()
+        if delete_object.etag:
+            headers["If-Match"] = delete_object.etag
+        if delete_object.last_modified_time:
+            headers["x-amz-if-match-last-modified-time"] = time.to_http_header(
+                delete_object.last_modified_time,
+            )
+        if delete_object.size is not None:
+            headers["x-amz-if-match-size"] = str(delete_object.size)
         if bypass_governance_mode:
             headers["x-amz-bypass-governance-retention"] = "true"
         query_params = HTTPQueryDict()
