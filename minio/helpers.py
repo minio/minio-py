@@ -303,7 +303,8 @@ def parse_url(endpoint: str) -> urllib.parse.SplitResult:
             (url.scheme == "http" and url.port == 80) or
             (url.scheme == "https" and url.port == 443)
     ):
-        url = url_replace(url=url, netloc=host)
+        # url.hostname has no brackets around an IPv6 address.
+        url = url_replace(url=url, netloc=f"[{host}]" if ":" in host else host)
 
     return url
 
