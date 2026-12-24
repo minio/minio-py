@@ -631,14 +631,14 @@ class MinioAdmin:
     def profile_start(
             self,
             profilers: tuple[str] = cast(Tuple[str], ()),
-    ) -> str:
-        """Runs a system profile"""
+    ) -> bytes:
+        """Run a system profile and return its data as ZIP archive."""
         response = self._url_open(
             method="POST",
             command=_COMMAND.START_PROFILE,
             query_params=HTTPQueryDict({"profilerType": ",".join(profilers)}),
         )
-        return response.data.decode()
+        return response.data
 
     def top_locks(self) -> str:
         """Get a list of the 10 oldest locks on a MinIO cluster."""
