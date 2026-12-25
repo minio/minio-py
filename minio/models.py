@@ -664,7 +664,7 @@ class LifecycleConfig:
                 SubElement(
                     element, "Date", to_iso8601utc(self.date),
                 )
-            if self.days:
+            if self.days is not None:
                 SubElement(element, "Days", str(self.days))
             return element
 
@@ -718,7 +718,7 @@ class LifecycleConfig:
             """Convert to XML."""
             if element is None:
                 raise ValueError("element must be provided")
-            if self.noncurrent_days:
+            if self.noncurrent_days is not None:
                 SubElement(element, "NoncurrentDays",
                            str(self.noncurrent_days))
             if self.storage_class:
