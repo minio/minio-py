@@ -77,3 +77,48 @@ class ReplicationConfigTest(TestCase):
 </ReplicationConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_minio_statuses(self):
+        # The server assumes the opposite status if one of these is missing.
+        config = xml.unmarshal(
+            ReplicationConfig,
+            """
+<ReplicationConfiguration>
+  <Rule>
+    <ID>rule1</ID>
+    <Status>Enabled</Status>
+    <Priority>1</Priority>
+    <DeleteMarkerReplication>
+      <Status>Disabled</Status>
+    </DeleteMarkerReplication>
+    <DeleteReplication>
+      <Status>Enabled</Status>
+    </DeleteReplication>
+    <Destination>
+      <Bucket>arn:minio:replication::id:bucket</Bucket>
+    </Destination>
+    <SourceSelectionCriteria>
+      <ReplicaModifications>
+        <Status>Disabled</Status>
+      </ReplicaModifications>
+    </SourceSelectionCriteria>
+    <Filter>
+      <Prefix></Prefix>
+    </Filter>
+    <ExistingObjectReplication>
+      <Status>Enabled</Status>
+    </ExistingObjectReplication>
+  </Rule>
+  <Role></Role>
+</ReplicationConfiguration>""",
+        )
+        rule = config.rules[0]
+        self.assertEqual(rule.delete_replication.status, Status.ENABLED)
+        self.assertEqual(
+            rule.source_selection_criteria.replica_modifications.status,
+            Status.DISABLED,
+        )
+        self.assertEqual(
+            xml.unmarshal(ReplicationConfig, xml.marshal(config).decode()),
+            config,
+        )

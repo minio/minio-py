@@ -1336,10 +1336,16 @@ class ReplicationConfig:
         """SSE KMS encrypted objects."""
 
     @dataclass(frozen=True)
+    class ReplicaModifications(Status):
+        """Replica modifications."""
+
+    @dataclass(frozen=True)
     class SourceSelectionCriteria:
         """Source selection criteria."""
         sse_kms_encrypted_objects: Optional[
             ReplicationConfig.SseKmsEncryptedObjects] = None
+        replica_modifications: Optional[
+            ReplicationConfig.ReplicaModifications] = None
 
         @classmethod
         def fromxml(
@@ -1357,6 +1363,15 @@ class ReplicationConfig:
                         ),
                     )
                 ),
+                replica_modifications=(
+                    None if find(element, "ReplicaModifications") is None
+                    else ReplicationConfig.ReplicaModifications.fromxml(
+                        cast(
+                            ET.Element,
+                            find(element, "ReplicaModifications"),
+                        ),
+                    )
+                ),
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -1366,6 +1381,10 @@ class ReplicationConfig:
             if self.sse_kms_encrypted_objects:
                 self.sse_kms_encrypted_objects.toxml(
                     SubElement(element, "SseKmsEncryptedObjects"),
+                )
+            if self.replica_modifications:
+                self.replica_modifications.toxml(
+                    SubElement(element, "ReplicaModifications"),
                 )
             return element
 
@@ -1379,6 +1398,10 @@ class ReplicationConfig:
 
         def __init__(self, status="Disabled"):
             super().__init__(status)
+
+    @dataclass(frozen=True)
+    class DeleteReplication(Status):
+        """Replication of versioned deletes. This is MinIO specific."""
 
     ReplicationTimeValueT = TypeVar(
         "ReplicationTimeValueT", bound="ReplicationTimeValue",
@@ -1623,6 +1646,8 @@ class ReplicationConfig:
         priority: Optional[int] = None
         source_selection_criteria: Optional[
             ReplicationConfig.SourceSelectionCriteria] = None
+        delete_replication: Optional[
+            ReplicationConfig.DeleteReplication] = None
 
         def __post_init__(self):
             Status.check(self.status)
@@ -1683,6 +1708,12 @@ class ReplicationConfig:
                     ),
                 )
             )
+            delete_replication = (
+                None if find(element, "DeleteReplication") is None
+                else ReplicationConfig.DeleteReplication.fromxml(
+                    cast(ET.Element, find(element, "DeleteReplication")),
+                )
+            )
 
             return cls(
                 status=status,
@@ -1694,6 +1725,7 @@ class ReplicationConfig:
                 prefix=prefix,
                 priority=int(priority) if priority else None,
                 source_selection_criteria=source_selection_criteria,
+                delete_replication=delete_replication,
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -1722,6 +1754,10 @@ class ReplicationConfig:
             if self.source_selection_criteria:
                 self.source_selection_criteria.toxml(
                     SubElement(element, "SourceSelectionCriteria"),
+                )
+            if self.delete_replication:
+                self.delete_replication.toxml(
+                    SubElement(element, "DeleteReplication"),
                 )
             return element
 
