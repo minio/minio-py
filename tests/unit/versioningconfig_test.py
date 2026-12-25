@@ -46,9 +46,10 @@ class VersioningConfigTest(TestCase):
             VersioningConfig, """
 <VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
   <Status>Suspended</Status>
-  <MFADelete>Disabled</MFADelete>
+  <MfaDelete>Disabled</MfaDelete>
 </VersioningConfiguration>""",
         )
         xml.marshal(config)
         self.assertEqual(config.status_string, VersioningConfig.SUSPENDED)
         self.assertEqual(config.mfa_delete, VersioningConfig.DISABLED)
+        self.assertIn(b"<MfaDelete>Disabled</MfaDelete>", xml.marshal(config))

@@ -1911,7 +1911,7 @@ class VersioningConfig:
     ) -> VersioningConfig:
         """Create new object with values from XML element."""
         status = findtext(element, "Status")
-        mfa_delete = findtext(element, "MFADelete")
+        mfa_delete = findtext(element, "MfaDelete")
         excluded_prefixes = [
             prefix.text
             for prefix in findall(
@@ -1936,7 +1936,7 @@ class VersioningConfig:
         if self.status:
             SubElement(element, "Status", self.status)
         if self.mfa_delete:
-            SubElement(element, "MFADelete", self.mfa_delete)
+            SubElement(element, "MfaDelete", self.mfa_delete)
         for prefix in self.excluded_prefixes or []:
             SubElement(
                 SubElement(element, "ExcludedPrefixes"),
