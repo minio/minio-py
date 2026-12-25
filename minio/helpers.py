@@ -622,33 +622,50 @@ class ThreadPool:
         self._sem = BoundedSemaphore(num_threads)
         self._abort_event = Event()
         self._num_threads = num_threads
+        self._workers: list[Worker] = []
 
     def add_task(self, func: Callable, *args: Any, **kwargs: Any) -> None:
-        """Add a task to the queue. Blocks if the pool is full"""
+        """
+        Add a task to the queue. Blocks if the pool is full. Raises the
+        exception of an earlier task if there is one.
+        """
         self._sem.acquire()  # pylint: disable=consider-using-with
+        if self._abort_event.is_set():
+            self._sem.release()
+            raise self._exceptions_queue.get()
         cleanup_func = self._sem.release
         self._tasks_queue.put((func, args, kwargs, cleanup_func))
 
     def start_parallel(self) -> None:
         """Prepare threads to run tasks"""
         for _ in range(self._num_threads):
-            Worker(
-                self._tasks_queue,
-                self._results_queue,
-                self._exceptions_queue,
-                self._abort_event
+            self._workers.append(
+                Worker(
+                    self._tasks_queue,
+                    self._results_queue,
+                    self._exceptions_queue,
+                    self._abort_event,
+                ),
             )
+
+    def _join(self) -> None:
+        """Wait for completion of queued tasks and stop threads"""
+        # Send "Poison Pill" to all threads
+        while self._workers:
+            self._workers.pop()
+            self._tasks_queue.put(None)
+        self._tasks_queue.join()
+
+    def abort(self) -> None:
+        """Skip queued tasks, wait for running tasks and stop threads"""
+        self._abort_event.set()
+        self._join()
 
     def result(self) -> Queue:
         """Stop threads and return the results"""
-        # 1. Send "Poison Pill" to all threads
-        for _ in range(self._num_threads):
-            self._tasks_queue.put(None)
+        self._join()
 
-        # 2. Wait for completion
-        self._tasks_queue.join()
-
-        # 3. Check for exceptions collected during execution
+        # Check for exceptions collected during execution
         if not self._exceptions_queue.empty():
             raise self._exceptions_queue.get()
 
