@@ -357,7 +357,9 @@ class Part(Checksum):
     def fromxml(cls: Type[Part], element: ET.Element) -> Part:
         """Create new object with values from XML element."""
         part_number = int(cast(str, findtext(element, "PartNumber", True)))
-        etag = cast(str, findtext(element, "ETag", True)).replace('"', "")
+        # GetObjectAttributes returns parts without ETag.
+        etag = cast(str, findtext(element, "ETag", default="")).replace(
+            '"', "")
         tag = findtext(element, "LastModified")
         last_modified = from_iso8601utc(tag) if tag else None
         tag = findtext(element, "Size")
