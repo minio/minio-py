@@ -2245,11 +2245,16 @@ class SelectObjectContentRequest:
             SubElement(
                 SubElement(element, "RequestProgress"), "Enabled", "true",
             )
-        if self.scan_start_range or self.scan_end_range:
+        if (
+                self.scan_start_range is not None or
+                self.scan_end_range is not None
+        ):
             tag = SubElement(element, "ScanRange")
-            if self.scan_start_range:
+            # Without start, the end is the number of bytes from the end of
+            # the object, so a start of 0 must be sent.
+            if self.scan_start_range is not None:
                 SubElement(tag, "Start", str(self.scan_start_range))
-            if self.scan_end_range:
+            if self.scan_end_range is not None:
                 SubElement(tag, "End", str(self.scan_end_range))
         return element
 
