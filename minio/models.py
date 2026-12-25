@@ -1084,7 +1084,8 @@ class NotificationConfig:
             elements = findall(elem, "FilterRule")
             for tag in elements:
                 filter_rule = NotificationConfig.FilterRule.fromxml(tag)
-                if filter_rule.name == "prefix":
+                # AWS S3 returns "Prefix" and "Suffix".
+                if filter_rule.name.lower() == "prefix":
                     prefix_filter_rule = NotificationConfig.PrefixFilterRule(
                         filter_rule.value,
                     )

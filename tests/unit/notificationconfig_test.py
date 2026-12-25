@@ -64,3 +64,38 @@ class NotificationConfigTest(TestCase):
 </NotificationConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_filter_rule_names(self):
+        # AWS S3 returns the names capitalized.
+        for prefix, suffix in (("prefix", "suffix"), ("Prefix", "Suffix")):
+            with self.subTest(prefix=prefix, suffix=suffix):
+                config = xml.unmarshal(
+                    NotificationConfig,
+                    f"""<NotificationConfiguration>
+  <QueueConfiguration>
+    <Filter>
+      <S3Key>
+        <FilterRule>
+          <Name>{prefix}</Name>
+          <Value>images/</Value>
+        </FilterRule>
+        <FilterRule>
+          <Name>{suffix}</Name>
+          <Value>.jpg</Value>
+        </FilterRule>
+      </S3Key>
+    </Filter>
+    <Queue>arn:aws:sqs:us-west-2:444455556666:s3notificationqueue</Queue>
+    <Event>s3:ObjectCreated:Put</Event>
+  </QueueConfiguration>
+</NotificationConfiguration>""",
+                )
+                queue_config = config.queue_config_list[0]
+                self.assertEqual(
+                    queue_config.prefix_filter_rule,
+                    NotificationConfig.PrefixFilterRule("images/"),
+                )
+                self.assertEqual(
+                    queue_config.suffix_filter_rule,
+                    NotificationConfig.SuffixFilterRule(".jpg"),
+                )
