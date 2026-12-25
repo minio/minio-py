@@ -98,3 +98,25 @@ class LifecycleConfigTest(TestCase):
 </LifeCycleConfiguration>""",
         )
         xml.marshal(config)
+
+    def test_zero_day_transition(self):
+        config = LifecycleConfig(
+            rules=[
+                LifecycleConfig.Rule(
+                    status=Status.ENABLED,
+                    rule_filter=Filter(prefix="logs/"),
+                    transition=LifecycleConfig.Transition(
+                        days=0, storage_class="GLACIER",
+                    ),
+                    noncurrent_version_transition=(
+                        LifecycleConfig.NoncurrentVersionTransition(
+                            noncurrent_days=0, storage_class="GLACIER",
+                        )
+                    ),
+                ),
+            ],
+        )
+        self.assertEqual(
+            xml.unmarshal(LifecycleConfig, xml.marshal(config).decode()),
+            config,
+        )
