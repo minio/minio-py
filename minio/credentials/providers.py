@@ -35,6 +35,7 @@ from typing import Callable, Optional, cast
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import certifi
+from urllib3.exceptions import ReadTimeoutError
 from urllib3.poolmanager import PoolManager
 from urllib3.util import Retry, parse_url
 
@@ -459,6 +460,37 @@ class IamAwsProvider(Provider):
             data["Expiration"],
         )
 
+    def _fetch_imds_token(self, url: str) -> Optional[str]:
+        """Fetch IMDSv2 token. Return None if only IMDSv1 is available."""
+        try:
+            res = self._http_client.urlopen(
+                "PUT",
+                url + "/latest/api/token",
+                headers=HTTPHeaderDict(
+                    {"X-aws-ec2-metadata-token-ttl-seconds": "21600"},
+                ),
+                timeout=1,
+                retries=Retry(
+                    total=5,
+                    connect=False,
+                    read=False,
+                    backoff_factor=0.2,
+                    status_forcelist=[500, 502, 503, 504],
+                    raise_on_status=False,
+                ),
+            )
+        except ReadTimeoutError:
+            # The response does not reach containers if the hop limit of the
+            # instance is 1.
+            return None
+        if res.status in [403, 404, 405]:
+            return None
+        if res.status != 200:
+            raise ValueError(
+                f"{url} failed with HTTP status code {res.status}",
+            )
+        return res.data.decode()
+
     def retrieve(self) -> Credentials:
         """Retrieve credentials from WebIdentity/EC2/ECS."""
 
@@ -511,17 +543,7 @@ class IamAwsProvider(Provider):
             if not url:
                 url = "http://169.254.169.254"
 
-            # Get IMDS Token
-            headers = HTTPHeaderDict(
-                {"X-aws-ec2-metadata-token-ttl-seconds": "21600"},
-            )
-            res = _urlopen(
-                self._http_client,
-                "PUT",
-                url+"/latest/api/token",
-                headers=headers,
-            )
-            token = res.data.decode("utf-8")
+            token = self._fetch_imds_token(url)
             headers = (
                 HTTPHeaderDict({"X-aws-ec2-metadata-token": token})
                 if token else None
