@@ -35,6 +35,7 @@ import math
 import os
 import tarfile
 from collections.abc import Iterable
+from contextlib import suppress
 from datetime import datetime, timedelta
 from io import BytesIO
 from random import random
@@ -3736,11 +3737,13 @@ class Minio:
             )
         except Exception as exc:
             if upload_id:
-                self._abort_multipart_upload(
-                    bucket_name=bucket_name,
-                    object_name=object_name,
-                    upload_id=upload_id,
-                )
+                # Raise the cause of the failure even if the abort fails.
+                with suppress(Exception):
+                    self._abort_multipart_upload(
+                        bucket_name=bucket_name,
+                        object_name=object_name,
+                        upload_id=upload_id,
+                    )
             raise exc
 
     def _upload_part_task(self, kwargs):
@@ -4093,12 +4096,17 @@ class Minio:
                 ssec=sse if isinstance(sse, SseCustomerKey) else None,
             )
         except Exception as exc:
+            if pool:
+                # Parts uploaded after the abort would stay on the server.
+                pool.abort()
             if upload_id:
-                self._abort_multipart_upload(
-                    bucket_name=bucket_name,
-                    object_name=object_name,
-                    upload_id=upload_id,
-                )
+                # Raise the cause of the failure even if the abort fails.
+                with suppress(Exception):
+                    self._abort_multipart_upload(
+                        bucket_name=bucket_name,
+                        object_name=object_name,
+                        upload_id=upload_id,
+                    )
             raise exc
 
     def put_object_fan_out(
