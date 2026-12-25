@@ -2264,11 +2264,7 @@ class SelectObjectContentRequest:
             if element is None:
                 raise ValueError("element must be provided")
             if self.compression_type is not None:
-                SubElement(
-                    element,
-                    "CompressionType",
-                    str(self.compression_type),
-                )
+                SubElement(element, "CompressionType", self.compression_type)
             return element
 
     @dataclass(frozen=True)
@@ -2301,11 +2297,7 @@ class SelectObjectContentRequest:
             if self.field_delimiter is not None:
                 SubElement(element, "FieldDelimiter", self.field_delimiter)
             if self.file_header_info is not None:
-                SubElement(
-                    element,
-                    "FileHeaderInfo",
-                    str(self.file_header_info),
-                )
+                SubElement(element, "FileHeaderInfo", self.file_header_info)
             if self.quote_character is not None:
                 SubElement(element, "QuoteCharacter", self.quote_character)
             if self.quote_escape_character is not None:
@@ -2335,7 +2327,7 @@ class SelectObjectContentRequest:
             super().toxml(element)
             element = SubElement(element, "JSON")
             if self.json_type is not None:
-                SubElement(element, "Type", str(self.json_type))
+                SubElement(element, "Type", self.json_type)
             return element
 
     @dataclass(frozen=True)
@@ -2410,7 +2402,7 @@ class SelectObjectContentRequest:
                     self.quote_escape_character,
                 )
             if self.quote_fields is not None:
-                SubElement(element, "QuoteFields", str(self.quote_fields))
+                SubElement(element, "QuoteFields", self.quote_fields)
             if self.record_delimiter is not None:
                 SubElement(
                     element,
