@@ -100,3 +100,40 @@ class ListObjectsTest(TestCase):
         self.assertEqual(2, len(objects))
         end_time = time.time()
         self.assertLess(end_time-start_time, 1)
+
+    @mock.patch('urllib3.PoolManager')
+    def test_user_tags(self, mock_connection):
+        # The server returns the x-amz-tagging header of the upload as is.
+        for text, tags in {
+                "team=a&amp;owner=b": {"team": "a", "owner": "b"},
+                "team%2Fname=a+b&amp;owner=x%40y": {
+                    "team/name": "a b", "owner": "x@y",
+                },
+                "empty=&amp;novalue": {"empty": "", "novalue": ""},
+                "expr=a=b": {"expr": "a=b"},
+        }.items():
+            with self.subTest(text=text):
+                mock_server = MockConnection()
+                mock_connection.return_value = mock_server
+                mock_server.mock_add_request(
+                    MockResponse(
+                        "GET",
+                        "https://localhost:9000/bucket?delimiter=%2F"
+                        "&encoding-type=url&list-type=2&max-keys=1000"
+                        "&metadata=true&prefix=",
+                        {"User-Agent": _DEFAULT_USER_AGENT},
+                        200,
+                        content=(
+                            "<ListBucketResult><Name>bucket</Name>"
+                            "<IsTruncated>false</IsTruncated>"
+                            "<Contents><Key>object</Key>"
+                            f"<UserTags>{text}</UserTags></Contents>"
+                            "</ListBucketResult>"
+                        ).encode(),
+                    ),
+                )
+                client = Minio(endpoint='localhost:9000')
+                objects = list(client.list_objects(
+                    bucket_name='bucket', include_user_meta=True,
+                ))
+                self.assertEqual([obj.tags for obj in objects], [tags])

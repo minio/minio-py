@@ -29,8 +29,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from io import BufferedIOBase, BytesIO
-from typing import Any, List, Optional, Tuple, Type, TypeVar, Union, cast
-from urllib.parse import unquote_plus
+from typing import List, Optional, Tuple, Type, TypeVar, Union, cast
+from urllib.parse import parse_qsl, unquote_plus
 
 from .checksum import Algorithm
 from .checksum import Type as ChecksumType
@@ -244,12 +244,8 @@ class Object:
         tags: Optional[Tags] = None
         if tags_text:
             tags = Tags.new_object_tags()
-            tags.update(
-                cast(
-                    List[Tuple[Any, Any]],
-                    [tokens.split("=") for tokens in tags_text.split("&")],
-                ),
-            )
+            # The text is the URL encoded x-amz-tagging header of the upload.
+            tags.update(parse_qsl(tags_text, keep_blank_values=True))
 
         checksum_algorithms = [
             elem.text for elem in findall(element, "ChecksumAlgorithm")
