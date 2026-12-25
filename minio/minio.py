@@ -567,7 +567,7 @@ class Minio:
             response.release_conn()
 
         if self._trace_stream and method != "HEAD" and response.data:
-            self._trace_stream.write(response.data.decode())
+            self._trace_stream.write(response.data.decode(errors="replace"))
             self._trace_stream.write("\n")
 
         if (
@@ -586,7 +586,11 @@ class Minio:
             raise InvalidResponseError(
                 response.status,
                 cast(str, response.headers.get("content-type")),
-                response.data.decode() if response.data else None,
+                # Usually not sent by S3, so the encoding is unknown.
+                (
+                    response.data.decode(errors="replace")
+                    if response.data else None
+                ),
             )
 
         if not response.data and method != "HEAD":
