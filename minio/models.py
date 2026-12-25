@@ -1795,6 +1795,7 @@ class SSEConfig:
         AWS_KMS = "aws:kms"
         sse_algorithm: str
         kms_master_key_id: Optional[str] = None
+        bucket_key_enabled: Optional[bool] = None
 
         @classmethod
         def new_sse_s3_rule(cls: Type[SSEConfig.Rule]) -> SSEConfig.Rule:
@@ -1805,11 +1806,13 @@ class SSEConfig:
         def new_sse_kms_rule(
                 cls: Type[SSEConfig.Rule],
                 kms_master_key_id: Optional[str] = None,
+                bucket_key_enabled: Optional[bool] = None,
         ) -> SSEConfig.Rule:
             """Create new SSE-KMS rule."""
             return cls(
                 sse_algorithm=SSEConfig.Rule.AWS_KMS,
                 kms_master_key_id=kms_master_key_id,
+                bucket_key_enabled=bucket_key_enabled,
             )
 
         @classmethod
@@ -1818,6 +1821,7 @@ class SSEConfig:
                 element: ET.Element,
         ) -> SSEConfig.Rule:
             """Create new object with values from XML element."""
+            bucket_key_enabled = findtext(element, "BucketKeyEnabled")
             element = cast(
                 ET.Element,
                 find(element, "ApplyServerSideEncryptionByDefault", True),
@@ -1827,6 +1831,10 @@ class SSEConfig:
                     str, findtext(element, "SSEAlgorithm", True),
                 ),
                 kms_master_key_id=findtext(element, "KMSMasterKeyID"),
+                bucket_key_enabled=(
+                    bucket_key_enabled.lower() == "true"
+                    if bucket_key_enabled else None
+                ),
             )
 
         def toxml(self, element: Optional[ET.Element]) -> ET.Element:
@@ -1837,6 +1845,12 @@ class SSEConfig:
             SubElement(tag, "SSEAlgorithm", self.sse_algorithm)
             if self.kms_master_key_id is not None:
                 SubElement(tag, "KMSMasterKeyID", self.kms_master_key_id)
+            if self.bucket_key_enabled is not None:
+                SubElement(
+                    element,
+                    "BucketKeyEnabled",
+                    str(self.bucket_key_enabled).lower(),
+                )
             return element
 
 

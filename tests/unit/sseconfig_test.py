@@ -43,3 +43,15 @@ class ReplicationConfigTest(TestCase):
             config.rule.kms_master_key_id,
             "arn:aws:kms:us-east-1:1234/5678example",
         )
+
+    def test_bucket_key_enabled(self):
+        for value in [True, False, None]:
+            config = SSEConfig(
+                SSEConfig.Rule.new_sse_kms_rule(bucket_key_enabled=value),
+            )
+            data = xml.marshal(config).decode()
+            self.assertEqual(
+                f"<BucketKeyEnabled>{str(value).lower()}<" in data,
+                value is not None,
+            )
+            self.assertEqual(xml.unmarshal(SSEConfig, data), config)
