@@ -3668,7 +3668,8 @@ class PutObjectFanOutResponse(GenericResponse):
             """Create new result."""
             return PutObjectFanOutResponse.Result(
                 key=result["key"],
-                etag=result["etag"],
+                # A failed entry has an error and no etag.
+                etag=result.get("etag", ""),
                 version_id=result.get("versionId"),
                 last_modified=(
                     from_iso8601utc(result.get("lastModified"))
@@ -3681,7 +3682,7 @@ class PutObjectFanOutResponse(GenericResponse):
             "results",
             [
                 to_result(HTTPHeaderDict(json.loads(line)))
-                for line in response if line
+                for line in response.data.splitlines() if line
             ],
         )
 
