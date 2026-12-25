@@ -2808,6 +2808,8 @@ class Minio:
             not_match_etag=not_match_etag,
             modified_since=modified_since,
             unmodified_since=unmodified_since,
+            extra_headers=extra_headers,
+            extra_query_params=extra_query_params,
         )
 
         etag = queryencode(cast(str, head_response.etag))
@@ -4196,7 +4198,7 @@ class Minio:
         if checksum:
             for key, value in checksum.headers().items():
                 policy.add_equals_condition(key, value)
-        form_data = self.presigned_post_policy(policy)
+        form_data = self._presigned_post_policy(policy, region)
 
         fields: list[tuple[str, Any]] = []
         for key, value in form_data.items():
@@ -5101,6 +5103,14 @@ class Minio:
             ... )
             >>> form_data = client.presigned_post_policy(policy)
         """
+        return self._presigned_post_policy(policy)
+
+    def _presigned_post_policy(
+            self,
+            policy: PostPolicy,
+            region: Optional[str] = None,
+    ) -> dict[str, str]:
+        """Get form-data for a PostPolicy signed for given region."""
         if not self._provider:
             raise ValueError(
                 "anonymous access does not require presigned post form-data",
@@ -5109,7 +5119,7 @@ class Minio:
             policy.bucket_name, s3_check=self._base_url.is_aws_host)
         return policy.form_data(
             self._provider.retrieve(),
-            self._get_region(bucket_name=policy.bucket_name),
+            self._get_region(bucket_name=policy.bucket_name, region=region),
         )
 
     def delete_bucket_replication(
