@@ -105,19 +105,22 @@ client = Minio(
 
 <a name="make_bucket"></a>
 
-### make_bucket(self, *, bucket_name: str, location: Optional[str] = None, object_lock: bool = False, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None)
+### make_bucket(self, *, bucket_name: str, object_lock: bool = False, location_config: Optional[CreateBucketConfiguration.Location] = None, bucket_config: Optional[CreateBucketConfiguration.Bucket] = None, tags: Optional[Tags] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> GenericResponse
 
 Create a bucket with region and object lock.
 
 __Parameters__
 
-| Param                | Type                                           | Description                                |
-|----------------------|------------------------------------------------|--------------------------------------------|
-| `bucket_name`        | _str_                                          | Name of the bucket.                        |
-| `location`           | _Optional[str] = None_                         | Region in which the bucket to be created.  |
-| `object_lock`        | _bool = False_                                 | Flag to set object-lock feature.           |
-| `extra_headers`      | _Optional[minio.compat.HTTPHeaderDict] = None_ | Extra headers for advanced usage.          |
-| `extra_query_params` | _Optional[minio.compat.HTTPQueryDict] = None_  | Extra query parameters for advanced usage. |
+| Param                | Type                                                               | Description                                |
+|:---------------------|:-------------------------------------------------------------------|:-------------------------------------------|
+| `bucket_name`        | _str_                                                              | Name of the bucket.                        |
+| `object_lock`        | _bool = False_                                                     | Flag to set object-lock feature.           |
+| `location_config`    | _Optional[minio.models.CreateBucketConfiguration.Location] = None_ | Location configuration.                    |
+| `bucket_config`      | _Optional[minio.models.CreateBucketConfiguration.Bucket] = None_   | Bucket configuration.                      |
+| `tags`               | _Optional[minio.models.Tags] = None_                               | Bucket tags.                               |
+| `region`             | _Optional[str] = None_                                             | Region in which the bucket to be created.  |
+| `extra_headers`      | _Optional[minio.compat.HTTPHeaderDict] = None_                     | Extra headers for advanced usage.          |
+| `extra_query_params` | _Optional[minio.compat.HTTPQueryDict] = None_                      | Extra query parameters for advanced usage. |
 
 __Example__
 
@@ -126,10 +129,10 @@ __Example__
 client.make_bucket(bucket_name="my-bucket")
 
 # Create bucket on specific region.
-client.make_bucket(bucket_name="my-bucket", location="us-west-1")
+client.make_bucket(bucket_name="my-bucket", region="us-west-1")
 
 # Create bucket with object-lock feature on specific region.
-client.make_bucket(bucket_name="my-bucket", location="eu-west-2", object_lock=True)
+client.make_bucket(bucket_name="my-bucket", region="eu-west-2", object_lock=True)
 ```
 
 <a name="list_buckets"></a>
@@ -957,7 +960,7 @@ client.set_bucket_tags(bucket_name="my-bucket", tags=tags)
 
 <a name="delete_object_lock_config"></a>
 
-### delete_object_lock_config(self, *, bucket_name: str, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> Optional[Tags]
+### delete_object_lock_config(self, *, bucket_name: str, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None)
 
 Delete object-lock configuration of a bucket.
 
@@ -1028,7 +1031,7 @@ client.set_object_lock_config(bucket_name="my-bucket", config=config)
 
 <a name="append_object"></a>
 
-### append_object(self, *, bucket_name: str, object_name: str, filename: Optional[str | os.PathLike] = None, stream: Optional[BinaryIO] = None, data: Optional[bytes] = None, length: Optional[int] = None, chunk_size: Optional[int] = None, progress: Optional[ProgressType] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None)
+### append_object(self, *, bucket_name: str, object_name: str, filename: Optional[str | os.PathLike] = None, stream: Optional[BinaryIO] = None, data: Optional[bytes] = None, length: Optional[int] = None, chunk_size: Optional[int] = None, progress: Optional[ProgressType] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> ObjectWriteResponse
 
 Appends data to existing object in a bucket. Only of `filename`, `stream` or `data` must be provided and `length` must be provided if `data` is supplied.
 
@@ -1223,8 +1226,6 @@ __Parameters__
 | `file_path`          | _str_                                          | Name of file to download.                   |
 | `version_id`         | _Optional[str] = None_                         | Version-ID of the object.                   |
 | `ssec`               | _Optional[minio.sse.SseCustomerKey] = None_    | Server-side encryption customer key.        |
-| `offset`             | _int = 0_                                      | Start byte position of object data.         |
-| `length`             | _Optional[int] = None_                         | Number of bytes of object data from offset. |
 | `tmp_file_path`      | _Optional[str] = None_                         | Path to a temporary file.                   |
 | `progress`           | _Optional[minio.args.ProgressType] = None_     | A progress object.                          |
 | `match_etag`         | _Optional[str] = None_                         | Match ETag of the object.                   |
@@ -1269,7 +1270,7 @@ client.fget_object(
 
 <a name="copy_object"></a>
 
-### copy_object(self, *, bucket_name: str, object_name: str, source: CopySource, sse: Optional[Sse] = None, user_metadata: Optional[HTTPHeaderDict] = None, tags: Optional[Tags] = None, retention: Optional[Retention] = None, legal_hold: bool = False, metadata_directive: Optional[str] = None, tagging_directive: Optional[str] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> ObjectWriteResponse
+### copy_object(self, *, bucket_name: str, object_name: str, source: SourceObject, sse: Optional[Sse] = None, user_metadata: Optional[HTTPHeaderDict] = None, tags: Optional[Tags] = None, retention: Optional[Retention] = None, legal_hold: bool = False, metadata_directive: Optional[str] = None, tagging_directive: Optional[str] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> ObjectWriteResponse
 
 Create an object by server-side copying data from another object. In this API maximum supported source object size is 5GiB.
 
@@ -1279,7 +1280,7 @@ __Parameters__
 |:---------------------|:-----------------------------------------------|:----------------------------------------------------------------------|
 | `bucket_name`        | _str_                                          | Name of the bucket.                                                   |
 | `object_name`        | _str_                                          | Object name in the bucket.                                            |
-| `source`             | _minio.args.CopySource_                        | Source object information.                                            |
+| `source`             | _minio.args.SourceObject_                      | Source object information.                                            |
 | `sse`                | _Optional[minio.sse.Sse] = None_               | Server-side encryption of destination object.                         |
 | `user_metadata`      | _Optional[minio.compat.HTTPHeaderDict] = None_ | Any user-defined metadata to be copied along with destination object. |
 | `tags`               | _Optional[minio.models.Tags] = None_           | Tags for destination object.                                          |
@@ -1302,13 +1303,13 @@ __Example__
 
 ```py
 from datetime import datetime, timezone
-from minio.commonconfig import REPLACE, CopySource
+from minio.args import Directive, SourceObject
 
 # copy an object from a bucket to another.
 result = client.copy_object(
     bucket_name="my-bucket",
     object_name="my-object",
-    CopySource(
+    source=SourceObject(
         bucket_name="my-sourcebucket",
         object_name="my-sourceobject",
     ),
@@ -1319,7 +1320,7 @@ print(result.object_name, result.version_id)
 result = client.copy_object(
     bucket_name="my-bucket",
     object_name="my-object",
-    CopySource(
+    source=SourceObject(
         bucket_name="my-sourcebucket",
         object_name="my-sourceobject",
         modified_since=datetime(2014, 4, 1, tzinfo=timezone.utc),
@@ -1332,19 +1333,19 @@ user_metadata = {"test_meta_key": "test_meta_value"}
 result = client.copy_object(
     bucket_name="my-bucket",
     object_name="my-object",
-    CopySource(
+    source=SourceObject(
         bucket_name="my-sourcebucket",
         object_name="my-sourceobject",
     ),
     user_metadata=user_metadata,
-    metadata_directive=REPLACE,
+    metadata_directive=Directive.REPLACE,
 )
 print(result.object_name, result.version_id)
 ```
 
 <a name="compose_object"></a>
 
-### compose_object(self, *, bucket_name: str, object_name: str, sources: list[ComposeSource], sse: Optional[Sse] = None, user_metadata: Optional[HTTPHeaderDict] = None, tags: Optional[Tags] = None, retention: Optional[Retention] = None, legal_hold: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> ObjectWriteResponse
+### compose_object(self, *, bucket_name: str, object_name: str, sources: list[SourceObject], sse: Optional[Sse] = None, user_metadata: Optional[HTTPHeaderDict] = None, tags: Optional[Tags] = None, retention: Optional[Retention] = None, legal_hold: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> ObjectWriteResponse
 
 Create an object by combining data from different source objects using server-side copy.
 
@@ -1354,7 +1355,7 @@ __Parameters__
 |:---------------------|:-----------------------------------------------|:----------------------------------------------------------------------|
 | `bucket_name`        | _str_                                          | Name of the bucket.                                                   |
 | `object_name`        | _str_                                          | Object name in the bucket.                                            |
-| `sources`            | _list[minio.models.ComposeSource]_             | List of _ComposeSource_ object.                                       |
+| `sources`            | _list[minio.args.SourceObject]_                | List of _SourceObject_ object.                                        |
 | `sse`                | _Optional[minio.sse.Sse] = None_               | Server-side encryption of destination object.                         |
 | `user_metadata`      | _Optional[minio.compat.HTTPHeaderDict] = None_ | Any user-defined metadata to be copied along with destination object. |
 | `tags`               | _Optional[minio.models.Tags] = None_           | Tags for destination object.                                          |
@@ -1374,19 +1375,19 @@ __Return Value__
 __Example__
 
 ```py
-from minio.commonconfig import ComposeSource
+from minio.args import SourceObject
 from minio.sse import SseS3
 
 sources = [
-    ComposeSource(
+    SourceObject(
         bucket_name="my-job-bucket",
         object_name="my-object-part-one",
     ),
-    ComposeSource(
+    SourceObject(
         bucket_name="my-job-bucket",
         object_name="my-object-part-two",
     ),
-    ComposeSource(
+    SourceObject(
         bucket_name="my-job-bucket",
         object_name="my-object-part-three",
     ),
@@ -1506,7 +1507,7 @@ result = client.put_object(
     object_name="my-object",
     data=io.BytesIO(b"hello"),
     length=5,
-    metadata={"My-Project": "one"},
+    user_metadata={"My-Project": "one"},
 )
 print(
     f"created {result.object_name} object; etag: {result.etag}, "
@@ -1663,7 +1664,7 @@ result = client.fput_object(
     bucket_name="my-bucket",
     object_name="my-object",
     file_path="my-filename",
-    metadata={"My-Project": "one"},
+    user_metadata={"My-Project": "one"},
 )
 print(
     f"created {result.object_name} object; etag: {result.etag}, "
@@ -1749,7 +1750,6 @@ __Parameters__
 | Param                | Type                                           | Description                                              |
 |:---------------------|:-----------------------------------------------|:---------------------------------------------------------|
 | `bucket_name`        | _str_                                          | Name of the bucket.                                      |
-| `object_name`        | _str_                                          | Object name in the bucket.                               |
 | `data`               | _io.BinaryIO_                                  | An object having callable read() returning bytes object. |
 | `length`             | _int_                                          | Size of the data in bytes.                               |
 | `entries`            | _list[minio.args.PutObjectFanOutEntry]_        | Objects to be created.                                   |
@@ -1790,7 +1790,7 @@ for result in response.results:
 
 <a name="stat_object"></a>
 
-### stat_object(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, ssec: Optional[SseCustomerKey] = None, offset: int = 0, length: Optional[int] = None, match_etag: Optional[str] = None, not_match_etag: Optional[str] = None, modified_since: Optional[datetime] = None, unmodified_since: Optional[datetime] = None, fetch_checksum: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> StatObjectResponse:
+### stat_object(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, ssec: Optional[SseCustomerKey] = None, offset: int = 0, length: Optional[int] = None, match_etag: Optional[str] = None, not_match_etag: Optional[str] = None, modified_since: Optional[datetime] = None, unmodified_since: Optional[datetime] = None, fetch_checksum: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> StatObjectResponse
 
 Get object information and metadata of an object.
 
@@ -1882,7 +1882,7 @@ client.remove_object(
 
 <a name="remove_objects"></a>
 
-### remove_objects(self, *, bucket_name: str, delete_object_list: Iterable[DeleteObject], bypass_governance_mode: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> Iterator[DeleteError]
+### remove_objects(self, *, bucket_name: str, objects: Iterable[DeleteRequest.Object], bypass_governance_mode: bool = False, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> Iterator[DeleteResult.Error]
 
 Remove multiple objects.
 
@@ -1891,7 +1891,7 @@ __Parameters__
 | Param                    | Type                                           | Description                                |
 |:-------------------------|:-----------------------------------------------|:-------------------------------------------|
 | `bucket_name`            | _str_                                          | Name of the bucket.                        |
-| `delete_object_list`     | _Iterable[minio.models.DeleteRequest.Object]_  | DeleteObject iterable.                     |
+| `objects`                | _Iterable[minio.models.DeleteRequest.Object]_  | Objects to be deleted.                     |
 | `bypass_governance_mode` | _bool = False_                                 | Bypass Governance retention mode.          |
 | `region`                 | _Optional[str] = None_                         | Region of the bucket to skip auto probing. |
 | `extra_headers`          | _Optional[minio.compat.HTTPHeaderDict] = None_ | Extra headers for advanced usage.          |
@@ -1906,13 +1906,15 @@ __Return Value__
 __Example__
 
 ```py
+from minio.models import DeleteRequest
+
 # Remove list of objects.
 errors = client.remove_objects(
     bucket_name="my-bucket",
-    delete_object_list=[
-        DeleteObject(name="my-object1"),
-        DeleteObject(name="my-object2"),
-        DeleteObject(
+    objects=[
+        DeleteRequest.Object(name="my-object1"),
+        DeleteRequest.Object(name="my-object2"),
+        DeleteRequest.Object(
             name="my-object3",
             version_id="13f88b18-8dcd-4c83-88f2-8631fdb6250c",
         ),
@@ -1923,7 +1925,7 @@ for error in errors:
 
 # Remove a prefix recursively.
 delete_object_list = map(
-    lambda x: DeleteObject(x.object_name),
+    lambda x: DeleteRequest.Object(x.object_name),
     client.list_objects(
         bucket_name="my-bucket",
         prefix="my/prefix/",
@@ -1932,7 +1934,7 @@ delete_object_list = map(
 )
 errors = client.remove_objects(
     bucket_name="my-bucket",
-    delete_object_list=delete_object_list,
+    objects=delete_object_list,
 )
 for error in errors:
     print("error occurred when deleting object", error)
@@ -1963,7 +1965,7 @@ client.delete_object_tags(bucket_name="my-bucket", object_name="my-object")
 
 <a name="get_object_attributes"></a>
 
-### get_object_attributes(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, ssec: Optional[SseCustomerKey] = None, object_attributes: Optional[list[str]] = None, max_parts: Optional[int] = None, part_number_marker: Optional[int] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> Optional[GetObjectAttributesResponse]
+### get_object_attributes(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, ssec: Optional[SseCustomerKey] = None, object_attributes: Optional[list[str]] = None, max_parts: Optional[int] = None, part_number_marker: Optional[int] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> GetObjectAttributesResponse
 
 Get retention information of an object.
 
@@ -2000,7 +2002,7 @@ response = client.get_object_attributes(
 
 <a name="get_object_acl"></a>
 
-### get_object_acl(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> Optional[GetObjectAclResponse]
+### get_object_acl(self, *, bucket_name: str, object_name: str, version_id: Optional[str] = None, region: Optional[str] = None, extra_headers: Optional[HTTPHeaderDict] = None, extra_query_params: Optional[HTTPQueryDict] = None) -> GetObjectAclResponse
 
 Get retention information of an object.
 
@@ -2456,7 +2458,7 @@ __Parameters__
 | Param                | Type                                           | Description                                        |
 |:---------------------|:-----------------------------------------------|:---------------------------------------------------|
 | `bucket_name`        | _str_                                          | Name of the bucket.                                |
-| `objects`            | _Iterable[minio.models.SnowballObject]_        | An iterable contain snowball object.               |
+| `objects`            | _Iterable[minio.args.SnowballObject]_          | An iterable contain snowball object.               |
 | `headers`            | _Optional[minio.compat.HTTPHeaderDict] = None_ | Additional headers.                                |
 | `user_metadata`      | _Optional[minio.compat.HTTPHeaderDict] = None_ | User metadata.                                     |
 | `sse`                | _Optional[minio.sse.Sse] = None_               | Server-side encryption.                            |

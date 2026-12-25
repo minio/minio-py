@@ -2616,7 +2616,7 @@ class Minio:
             ...     bucket_name="my-bucket",
             ...     object_name="my-object",
             ...     file_path="my-filename",
-            ...     metadata={"My-Project": "one"},
+            ...     user_metadata={"My-Project": "one"},
             ... )
 
             >>> # Upload with customer key encryption
@@ -3872,7 +3872,7 @@ class Minio:
             ...     object_name="my-object",
             ...     data=io.BytesIO(b"hello"),
             ...     length=5,
-            ...     metadata={"My-Project": "one"},
+            ...     user_metadata={"My-Project": "one"},
             ... )
             >>>
             >>> # Upload with customer key SSE
