@@ -235,7 +235,7 @@ class MinioAdmin:
                 self._trace_stream.write("\n")
             self._trace_stream.write("----------END-HTTP----------\n")
 
-        if response.status in [200, 204, 206]:
+        if response.status in [200, 201, 204, 206]:
             return response
 
         raise MinioAdminException(
