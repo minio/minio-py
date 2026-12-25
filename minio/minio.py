@@ -3674,6 +3674,8 @@ class Minio:
             object_name=object_name,
             headers=headers,
             region=region,
+            extra_headers=extra_headers,
+            extra_query_params=extra_query_params,
         )
         upload_id = cmu_response.result.upload_id
         ssec_headers = (

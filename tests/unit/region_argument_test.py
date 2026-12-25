@@ -19,6 +19,7 @@ from unittest import TestCase, mock
 
 from minio import Minio
 from minio.args import SourceObject
+from minio.compat import HTTPHeaderDict, HTTPQueryDict
 from minio.error import S3Error
 
 from .minio_mocks import MockResponse
@@ -113,3 +114,52 @@ class RegionArgumentTest(TestCase):
         )
         self.client.compose_object(sources=[source, source], **self.args)
         self._check(["HEAD", "HEAD", "POST", "PUT", "PUT", "POST"])
+
+
+class ComposeExtraArgumentsTest(TestCase):
+    """compose_object() and put_object() create the same multipart upload."""
+
+    @mock.patch("urllib3.PoolManager")
+    def test_extra_arguments(self, pool_manager):
+        requests = []
+
+        def urlopen(method, url, headers, **_kwargs):
+            requests.append((method, url, headers))
+            return MockResponse(
+                method, url, {}, 403, _XML,
+                b"<Error><Code>AccessDenied</Code></Error>",
+            )
+
+        pool_manager.return_value.urlopen.side_effect = urlopen
+        client = Minio(
+            endpoint="localhost:9000", access_key="access",
+            secret_key="secret", region="us-east-1",
+        )
+        args = {
+            "bucket_name": "bucket",
+            "object_name": "object",
+            "extra_headers": HTTPHeaderDict(
+                {"x-amz-storage-class": "REDUCED_REDUNDANCY"},
+            ),
+            "extra_query_params": HTTPQueryDict({"x-id": "test"}),
+        }
+        source = SourceObject(
+            bucket_name="source", object_name="object",
+            object_size=6 << 20, match_etag="etag",
+        )
+        with self.assertRaises(S3Error):
+            client.compose_object(sources=[source, source], **args)
+        with self.assertRaises(S3Error):
+            client.put_object(
+                data=io.BytesIO(bytes(6 << 20)), length=6 << 20,
+                part_size=5 << 20, **args,
+            )
+
+        self.assertEqual(len(requests), 2)
+        for method, url, headers in requests:
+            self.assertEqual(method, "POST")
+            self.assertIn("uploads=", url)
+            self.assertIn("x-id=test", url)
+            self.assertEqual(
+                headers["x-amz-storage-class"], "REDUCED_REDUNDANCY",
+            )
