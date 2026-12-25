@@ -3075,6 +3075,7 @@ class Minio:
             >>> response = client.get_object_attributes(
             ...     bucket_name="my-bucket",
             ...     object_name="my-object",
+            ...     object_attributes=["ETag", "ObjectParts"],
             ... )
         """
         check_bucket_name(bucket_name, s3_check=self._base_url.is_aws_host)
